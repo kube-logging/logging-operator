@@ -200,6 +200,9 @@ var fluentbitNetworkTemplate = `
     {{- if .Network.DNSPreferIPV4Set }}
     net.dns.prefer_ipv4 {{ .Network.DNSPreferIPV4 }}
     {{- end }}
+    {{- if .Network.DNSPreferIPV6Set }}
+    net.dns.prefer_ipv6 {{ .Network.DNSPreferIPV6 }}
+    {{- end }}
     {{- if .Network.DNSResolver }}
     net.dns.resolver {{ .Network.DNSResolver }}
     {{- end }}

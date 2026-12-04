@@ -326,6 +326,12 @@ Prioritize IPv4 DNS results when trying to establish a connection
 
 Default: false
 
+### dnsPreferIpv6 (*bool, optional) {#fluentbitnetwork-dnspreferipv6}
+
+Prioritize IPv6 DNS results when trying to establish a connection
+
+Default: false
+
 ### dnsResolver (string, optional) {#fluentbitnetwork-dnsresolver}
 
 Select the primary DNS resolver type
