@@ -120,3 +120,55 @@ func TestInputTailRendersTheDBSyncKeyFluentBitUnderstands(t *testing.T) {
 	assert.Contains(t, rendered, "DB.sync  Normal")
 	assert.NotContains(t, rendered, "DB_Sync")
 }
+
+func TestNetworkDNSPreferIPFamily(t *testing.T) {
+	testCases := []struct {
+		name        string
+		network     v1beta1.FluentbitNetwork
+		expected    []string
+		notExpected []string
+	}{
+		{
+			name:        "prefer IPv6",
+			network:     v1beta1.FluentbitNetwork{DNSPreferIPV6: boolPtr(true)},
+			expected:    []string{"net.dns.prefer_ipv6 true"},
+			notExpected: []string{"net.dns.prefer_ipv4"},
+		},
+		{
+			name:        "prefer IPv4",
+			network:     v1beta1.FluentbitNetwork{DNSPreferIPV4: boolPtr(true)},
+			expected:    []string{"net.dns.prefer_ipv4 true"},
+			notExpected: []string{"net.dns.prefer_ipv6"},
+		},
+		{
+			name:        "unset stays out of the config",
+			network:     v1beta1.FluentbitNetwork{},
+			notExpected: []string{"net.dns.prefer_ipv4", "net.dns.prefer_ipv6"},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			rendered, err := generateConfig(fluentBitConfig{
+				FluentForwardOutput: &fluentForwardOutputConfig{
+					Targets: []forwardTargetConfig{{
+						Match: "*",
+						Host:  "fluentd.logging.svc.cluster.local",
+						Port:  24240,
+					}},
+					Network: newFluentbitNetwork(testCase.network),
+				},
+			})
+			require.NoError(t, err)
+
+			for _, expected := range testCase.expected {
+				assert.Contains(t, rendered, expected)
+			}
+			for _, notExpected := range testCase.notExpected {
+				assert.NotContains(t, rendered, notExpected)
+			}
+		})
+	}
+}
+
+func boolPtr(b bool) *bool { return &b }

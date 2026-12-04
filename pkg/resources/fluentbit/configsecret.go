@@ -129,6 +129,8 @@ type FluentbitNetwork struct {
 	DNSMode                   string
 	DNSPreferIPV4Set          bool
 	DNSPreferIPV4             bool
+	DNSPreferIPV6Set          bool
+	DNSPreferIPV6             bool
 	DNSResolver               string
 	KeepaliveSet              bool
 	Keepalive                 bool
@@ -177,6 +179,11 @@ func newFluentbitNetwork(network v1beta1.FluentbitNetwork) (result FluentbitNetw
 	if network.DNSPreferIPV4 != nil {
 		result.DNSPreferIPV4Set = true
 		result.DNSPreferIPV4 = *network.DNSPreferIPV4
+	}
+
+	if network.DNSPreferIPV6 != nil {
+		result.DNSPreferIPV6Set = true
+		result.DNSPreferIPV6 = *network.DNSPreferIPV6
 	}
 
 	if network.DNSResolver != "" {

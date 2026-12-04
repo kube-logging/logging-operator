@@ -1272,6 +1272,11 @@ func (in *FluentbitNetwork) DeepCopyInto(out *FluentbitNetwork) {
 		*out = new(bool)
 		**out = **in
 	}
+	if in.DNSPreferIPV6 != nil {
+		in, out := &in.DNSPreferIPV6, &out.DNSPreferIPV6
+		*out = new(bool)
+		**out = **in
+	}
 	if in.Keepalive != nil {
 		in, out := &in.Keepalive, &out.Keepalive
 		*out = new(bool)
