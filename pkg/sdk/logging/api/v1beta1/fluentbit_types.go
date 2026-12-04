@@ -184,6 +184,8 @@ type FluentbitNetwork struct {
 	DNSMode string `json:"dnsMode,omitempty"`
 	// Prioritize IPv4 DNS results when trying to establish a connection (default: false)
 	DNSPreferIPV4 *bool `json:"dnsPreferIpv4,omitempty"`
+	// Prioritize IPv6 DNS results when trying to establish a connection (default: false)
+	DNSPreferIPV6 *bool `json:"dnsPreferIpv6,omitempty"`
 	// Select the primary DNS resolver type (default: ASYNC, LEGACY or ASYNC)
 	DNSResolver string `json:"dnsResolver,omitempty"`
 	// Whether or not TCP keepalive is used for the upstream connection (default: true)
