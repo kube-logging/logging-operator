@@ -20,6 +20,7 @@ import (
 	"reflect"
 	"strings"
 
+	"emperror.dev/errors"
 	"github.com/cisco-open/operator-tools/pkg/reconciler"
 	"github.com/cisco-open/operator-tools/pkg/types"
 	util "github.com/cisco-open/operator-tools/pkg/utils"
@@ -78,7 +79,19 @@ func (r *Reconciler) statefulset() (runtime.Object, reconciler.DesiredState, err
 
 	desired.Annotations = util.MergeLabels(desired.Annotations, r.fluentdSpec.StatefulSetAnnotations)
 
-	return desired, reconciler.StatePresent, nil
+	// keep the replicas of an external scaler (HPA, KEDA) when scaling.replicas is unset
+	beforeUpdateHook := reconciler.DesiredStateHook(func(current runtime.Object) error {
+		if s, ok := current.(*appsv1.StatefulSet); ok {
+			if desired.Spec.Replicas == nil {
+				desired.Spec.Replicas = s.Spec.Replicas
+			}
+		} else {
+			return errors.Errorf("failed to cast statefulset object %+v", current)
+		}
+		return nil
+	})
+
+	return desired, beforeUpdateHook, nil
 }
 
 func isPersistentVolumeClaimSpecEmpty(pvcSpec corev1.PersistentVolumeClaimSpec) bool {
