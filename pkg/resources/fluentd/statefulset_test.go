@@ -22,6 +22,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -106,4 +107,43 @@ func TestStatefulSetUpdateAfterExternalScaleKeepsReplicas(t *testing.T) {
 	require.NoError(t, c.Get(ctx, key, updated))
 	require.Equal(t, new(int32(4)), updated.Spec.Replicas)
 	require.Contains(t, updated.Spec.Template.Spec.Containers[0].Env, corev1.EnvVar{Name: "ROLLOUT", Value: "1"})
+}
+
+func TestStatefulSetUpdateStrategy(t *testing.T) {
+	maxUnavailable := intstr.FromString("10%")
+
+	tests := []struct {
+		name     string
+		strategy appsv1.StatefulSetUpdateStrategy
+	}{
+		{
+			name: "unset leaves the Kubernetes default",
+		},
+		{
+			name: "rolling update with maxUnavailable",
+			strategy: appsv1.StatefulSetUpdateStrategy{
+				Type:          appsv1.RollingUpdateStatefulSetStrategyType,
+				RollingUpdate: &appsv1.RollingUpdateStatefulSetStrategy{MaxUnavailable: &maxUnavailable},
+			},
+		},
+		{
+			name:     "on delete",
+			strategy: appsv1.StatefulSetUpdateStrategy{Type: appsv1.OnDeleteStatefulSetStrategyType},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			spec := &v1beta1.FluentdSpec{}
+			spec.Scaling = &v1beta1.FluentdScaling{UpdateStrategy: test.strategy}
+			r := newCheckPodReconciler(t, spec, nil)
+
+			object, _, err := r.statefulset()
+			require.NoError(t, err)
+
+			sts, ok := object.(*appsv1.StatefulSet)
+			require.True(t, ok)
+			require.Equal(t, test.strategy, sts.Spec.UpdateStrategy)
+		})
+	}
 }
