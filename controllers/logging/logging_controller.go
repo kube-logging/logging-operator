@@ -344,8 +344,9 @@ func (r *LoggingReconciler) fluentdConfigFinalizer(ctx context.Context, logging 
 	if logging.DeletionTimestamp.IsZero() {
 		if externalFluentd != nil && !controllerutil.ContainsFinalizer(logging, FluentdConfigFinalizer) {
 			r.Log.Info("adding fluentdconfig finalizer")
+			patch := client.MergeFrom(logging.DeepCopy())
 			controllerutil.AddFinalizer(logging, FluentdConfigFinalizer)
-			if err := r.Update(ctx, logging); err != nil {
+			if err := r.Patch(ctx, logging, patch); err != nil {
 				return true, err
 			}
 		}
@@ -357,8 +358,9 @@ func (r *LoggingReconciler) fluentdConfigFinalizer(ctx context.Context, logging 
 
 	if controllerutil.ContainsFinalizer(logging, FluentdConfigFinalizer) && externalFluentd == nil {
 		r.Log.Info("removing fluentdconfig finalizer")
+		patch := client.MergeFrom(logging.DeepCopy())
 		controllerutil.RemoveFinalizer(logging, FluentdConfigFinalizer)
-		if err := r.Update(ctx, logging); err != nil {
+		if err := r.Patch(ctx, logging, patch); err != nil {
 			return true, err
 		}
 	}
@@ -370,8 +372,9 @@ func (r *LoggingReconciler) syslogNGConfigFinalizer(ctx context.Context, logging
 	if logging.DeletionTimestamp.IsZero() {
 		if externalSyslogNG != nil && !controllerutil.ContainsFinalizer(logging, SyslogNGConfigFinalizer) {
 			r.Log.Info("adding syslogngconfig finalizer")
+			patch := client.MergeFrom(logging.DeepCopy())
 			controllerutil.AddFinalizer(logging, SyslogNGConfigFinalizer)
-			if err := r.Update(ctx, logging); err != nil {
+			if err := r.Patch(ctx, logging, patch); err != nil {
 				return true, err
 			}
 		}
@@ -383,8 +386,9 @@ func (r *LoggingReconciler) syslogNGConfigFinalizer(ctx context.Context, logging
 
 	if controllerutil.ContainsFinalizer(logging, SyslogNGConfigFinalizer) && externalSyslogNG == nil {
 		r.Log.Info("removing syslogngconfig finalizer")
+		patch := client.MergeFrom(logging.DeepCopy())
 		controllerutil.RemoveFinalizer(logging, SyslogNGConfigFinalizer)
-		if err := r.Update(ctx, logging); err != nil {
+		if err := r.Patch(ctx, logging, patch); err != nil {
 			return true, err
 		}
 	}
