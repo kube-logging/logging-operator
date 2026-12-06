@@ -107,7 +107,7 @@ func GetFluentd(ctx context.Context, Client client.Client, log logr.Logger, cont
 }
 
 func (r *Reconciler) getServiceAccount() string {
-	if r.fluentdSpec.Security.ServiceAccount != "" {
+	if r.fluentdSpec.Security != nil && r.fluentdSpec.Security.ServiceAccount != "" {
 		return r.fluentdSpec.Security.ServiceAccount
 	}
 	return r.Logging.QualifiedName(defaultServiceAccountName)
@@ -127,8 +127,23 @@ func New(client client.Client, log logr.Logger,
 	}
 }
 
+// ensureFluentdDefaults defaults the inline FluentdSpec. When a Logging falls
+// back to its inline spec, the status can still reference a FluentdConfig that
+// was just deleted, so Logging.SetDefaults skipped defaulting it and fields
+// like Security are nil.
+func (r *Reconciler) ensureFluentdDefaults() error {
+	if r.fluentdSpec != nil && r.fluentdConfig == nil {
+		return r.fluentdSpec.SetDefaults()
+	}
+	return nil
+}
+
 // Reconcile reconciles the fluentd resource
 func (r *Reconciler) Reconcile(ctx context.Context) (*reconcile.Result, error) {
+	if err := r.ensureFluentdDefaults(); err != nil {
+		return nil, errors.WrapIf(err, "failed to default fluentd spec")
+	}
+
 	patchBase := client.MergeFrom(r.Logging.DeepCopy())
 
 	objects := []resources.Resource{
