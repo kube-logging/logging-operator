@@ -91,7 +91,7 @@ func TestEnsureFluentdDefaultsWithNilSecurity(t *testing.T) {
 	assert.True(t, *r.fluentdSpec.Security.RoleBasedAccessControlCreate)
 }
 
-// An explicitly configured Security block keeps the previous behaviour.
+// An explicitly configured Security block keeps the previous behavior.
 func TestRBACBuildersPreserveExplicitSecurity(t *testing.T) {
 	disabled := false
 	enabled := true
