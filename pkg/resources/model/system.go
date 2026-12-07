@@ -403,17 +403,14 @@ func FlowForDefaultFlow(logging v1beta1.Logging, clusterOutputs ClusterOutputs, 
 // forwardInputConfig returns the forward input used as the root of the fluentd config.
 // It works on a copy, so the TLS settings never leak back into the user's spec.
 func forwardInputConfig(fluentdSpec *v1beta1.FluentdSpec) *input.ForwardInputConfig {
-	forwardInput := input.NewForwardInputConfig()
-	if fluentdSpec == nil {
-		return forwardInput
-	}
-	if fluentdSpec.ForwardInputConfig != nil {
-		forwardInput = fluentdSpec.ForwardInputConfig.DeepCopy()
+	forwardInput := fluentdSpec.ForwardInputConfig.DeepCopy()
+	if forwardInput == nil {
+		forwardInput = input.NewForwardInputConfig()
 	}
 
 	if fluentdSpec.TLS.Enabled {
-		// Only the certificate paths and client cert auth are forced. Ciphers, version,
-		// protocol and the rest of a user-provided transport are kept.
+		// Merge into the user's transport instead of replacing it, so settings like the
+		// cipher list and TLS version still apply.
 		if forwardInput.Transport == nil {
 			forwardInput.Transport = &common.Transport{}
 		}
@@ -424,6 +421,7 @@ func forwardInputConfig(fluentdSpec *v1beta1.FluentdSpec) *input.ForwardInputCon
 		forwardInput.Transport.CertPath = "/fluentd/tls/tls.crt"
 		forwardInput.Transport.PrivateKeyPath = "/fluentd/tls/tls.key"
 		forwardInput.Transport.ClientCertAuth = true
+		forwardInput.Transport.Insecure = false
 		forwardInput.Security = &common.Security{
 			SelfHostname: "fluentd",
 			SharedKey:    fluentdSpec.TLS.SharedKey,

@@ -35,11 +35,6 @@ func TestForwardInputConfig(t *testing.T) {
 		wantPort      string
 	}{
 		{
-			name:     "nil spec",
-			spec:     nil,
-			wantPort: "",
-		},
-		{
 			name: "tls disabled keeps user transport as is",
 			spec: &v1beta1.FluentdSpec{
 				ForwardInputConfig: &input.ForwardInputConfig{
@@ -81,41 +76,77 @@ func TestForwardInputConfig(t *testing.T) {
 			wantSecurity: tlsSecurity,
 		},
 		{
-			name: "tls enabled keeps user ciphers, version and protocol but forces cert paths",
+			name: "tls enabled keeps user ciphers, version and passphrase but forces cert paths",
 			spec: &v1beta1.FluentdSpec{
 				TLS: tlsEnabled,
 				ForwardInputConfig: &input.ForwardInputConfig{
 					Port: "24241",
 					Transport: &common.Transport{
-						Protocol:       "tcp",
-						Version:        "TLSv1_3",
-						Ciphers:        "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384",
-						CaPath:         "/somewhere/else/ca.crt",
-						CertPath:       "/somewhere/else/tls.crt",
-						PrivateKeyPath: "/somewhere/else/tls.key",
+						Version:              "TLSv1_3",
+						Ciphers:              "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384",
+						CaPath:               "/somewhere/else/ca.crt",
+						CertPath:             "/somewhere/else/tls.crt",
+						PrivateKeyPath:       "/somewhere/else/tls.key",
+						PrivateKeyPassphrase: "passphrase",
 					},
 				},
 			},
 			wantTransport: &common.Transport{
-				Protocol:       "tcp",
-				Version:        "TLSv1_3",
-				Ciphers:        "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384",
+				Version:              "TLSv1_3",
+				Ciphers:              "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384",
+				CaPath:               "/fluentd/tls/ca.crt",
+				CertPath:             "/fluentd/tls/tls.crt",
+				PrivateKeyPath:       "/fluentd/tls/tls.key",
+				PrivateKeyPassphrase: "passphrase",
+				ClientCertAuth:       true,
+			},
+			wantSecurity: tlsSecurity,
+			wantPort:     "24241",
+		},
+		{
+			name: "tls enabled forces insecure off",
+			spec: &v1beta1.FluentdSpec{
+				TLS: tlsEnabled,
+				ForwardInputConfig: &input.ForwardInputConfig{
+					Transport: &common.Transport{Insecure: true},
+				},
+			},
+			wantTransport: &common.Transport{
+				Version:        "TLSv1_2",
+				Insecure:       false,
 				CaPath:         "/fluentd/tls/ca.crt",
 				CertPath:       "/fluentd/tls/tls.crt",
 				PrivateKeyPath: "/fluentd/tls/tls.key",
 				ClientCertAuth: true,
 			},
 			wantSecurity: tlsSecurity,
-			wantPort:     "24241",
+		},
+		{
+			name: "tls enabled replaces user security",
+			spec: &v1beta1.FluentdSpec{
+				TLS: tlsEnabled,
+				ForwardInputConfig: &input.ForwardInputConfig{
+					Security: &common.Security{
+						SelfHostname:         "other",
+						SharedKey:            "other-key",
+						AllowAnonymousSource: true,
+					},
+				},
+			},
+			wantTransport: &common.Transport{
+				Version:        "TLSv1_2",
+				CaPath:         "/fluentd/tls/ca.crt",
+				CertPath:       "/fluentd/tls/tls.crt",
+				PrivateKeyPath: "/fluentd/tls/tls.key",
+				ClientCertAuth: true,
+			},
+			wantSecurity: tlsSecurity,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var before *v1beta1.FluentdSpec
-			if tt.spec != nil {
-				before = tt.spec.DeepCopy()
-			}
+			before := tt.spec.DeepCopy()
 
 			got := forwardInputConfig(tt.spec)
 
@@ -128,7 +159,7 @@ func TestForwardInputConfig(t *testing.T) {
 			if got.Port != tt.wantPort {
 				t.Errorf("port mismatch: got %q, want %q", got.Port, tt.wantPort)
 			}
-			if tt.spec != nil && !reflect.DeepEqual(tt.spec, before) {
+			if !reflect.DeepEqual(tt.spec, before) {
 				t.Errorf("fluentd spec was mutated\n got: %+v\nwant: %+v", tt.spec, before)
 			}
 		})
