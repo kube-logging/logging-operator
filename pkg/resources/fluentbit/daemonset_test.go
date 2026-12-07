@@ -32,9 +32,10 @@ func TestDaemonSetSidecarContainers(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		spec     v1beta1.FluentbitSpec
-		expected []string
+		name        string
+		spec        v1beta1.FluentbitSpec
+		expected    []string
+		expectedErr string
 	}{
 		{
 			name:     "no sidecars",
@@ -56,6 +57,28 @@ func TestDaemonSetSidecarContainers(t *testing.T) {
 			},
 			expected: []string{containerName, "config-reloader", "buffer-metrics-sidecar", sidecar.Name},
 		},
+		{
+			name: "sidecar reusing the fluent-bit container name",
+			spec: v1beta1.FluentbitSpec{
+				SidecarContainers: []corev1.Container{{Name: containerName, Image: "alpine"}},
+			},
+			expectedErr: `sidecar container name "fluent-bit" is already used by another container in the fluentbit pod`,
+		},
+		{
+			name: "sidecar reusing an operator managed sidecar name",
+			spec: v1beta1.FluentbitSpec{
+				ConfigHotReload:   &v1beta1.HotReload{},
+				SidecarContainers: []corev1.Container{{Name: "config-reloader", Image: "alpine"}},
+			},
+			expectedErr: `sidecar container name "config-reloader" is already used by another container in the fluentbit pod`,
+		},
+		{
+			name: "duplicate sidecar names",
+			spec: v1beta1.FluentbitSpec{
+				SidecarContainers: []corev1.Container{sidecar, sidecar},
+			},
+			expectedErr: `sidecar container name "liveness-sidecar" is already used by another container in the fluentbit pod`,
+		},
 	}
 
 	for _, test := range tests {
@@ -71,6 +94,10 @@ func TestDaemonSetSidecarContainers(t *testing.T) {
 			}
 
 			object, _, err := r.daemonSet()
+			if test.expectedErr != "" {
+				require.EqualError(t, err, test.expectedErr)
+				return
+			}
 			require.NoError(t, err)
 
 			daemonSet, ok := object.(*appsv1.DaemonSet)

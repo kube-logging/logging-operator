@@ -18,9 +18,11 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
+	"emperror.dev/errors"
 	"github.com/cisco-open/operator-tools/pkg/reconciler"
 	"github.com/cisco-open/operator-tools/pkg/types"
 	util "github.com/cisco-open/operator-tools/pkg/utils"
@@ -72,8 +74,11 @@ func (r *Reconciler) daemonSet() (runtime.Object, reconciler.DesiredState, error
 	if c := r.bufferMetricsSidecarContainer(); c != nil {
 		containers = append(containers, *c)
 	}
-	if len(r.fluentbitSpec.SidecarContainers) != 0 {
-		containers = append(containers, r.fluentbitSpec.SidecarContainers...)
+	for _, sidecar := range r.fluentbitSpec.SidecarContainers {
+		if slices.ContainsFunc(containers, func(c corev1.Container) bool { return c.Name == sidecar.Name }) {
+			return nil, reconciler.StatePresent, errors.Errorf("sidecar container name %q is already used by another container in the fluentbit pod", sidecar.Name)
+		}
+		containers = append(containers, sidecar)
 	}
 
 	desired := &appsv1.DaemonSet{

@@ -149,6 +149,8 @@ type FluentbitSpec struct {
 	HealthCheck     *HealthCheck `json:"healthCheck,omitempty"`
 	ConfigHotReload *HotReload   `json:"configHotReload,omitempty"`
 	// Configure sidecar containers in Fluent Bit pods, for example: [https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml](https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml).
+	// +listType=map
+	// +listMapKey=name
 	SidecarContainers []corev1.Container `json:"sidecarContainers,omitempty"`
 }
 
