@@ -2904,6 +2904,8 @@ spec:
                         type: string
                       dnsPreferIpv4:
                         type: boolean
+                      dnsPreferIpv6:
+                        type: boolean
                       dnsResolver:
                         type: string
                       keepalive:
