@@ -130,13 +130,13 @@ func TestNetworkDNSPreferIPFamily(t *testing.T) {
 	}{
 		{
 			name:        "prefer IPv6",
-			network:     v1beta1.FluentbitNetwork{DNSPreferIPV6: boolPtr(true)},
+			network:     v1beta1.FluentbitNetwork{DNSPreferIPV6: new(true)},
 			expected:    []string{"net.dns.prefer_ipv6 true"},
 			notExpected: []string{"net.dns.prefer_ipv4"},
 		},
 		{
 			name:        "prefer IPv4",
-			network:     v1beta1.FluentbitNetwork{DNSPreferIPV4: boolPtr(true)},
+			network:     v1beta1.FluentbitNetwork{DNSPreferIPV4: new(true)},
 			expected:    []string{"net.dns.prefer_ipv4 true"},
 			notExpected: []string{"net.dns.prefer_ipv6"},
 		},
@@ -170,5 +170,3 @@ func TestNetworkDNSPreferIPFamily(t *testing.T) {
 		})
 	}
 }
-
-func boolPtr(b bool) *bool { return &b }
