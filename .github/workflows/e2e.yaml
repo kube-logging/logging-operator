@@ -78,6 +78,12 @@ jobs:
       fail-fast: false
 
     steps:
+      # ubuntu-26.04 runners do not apply the image's /etc/sysctl.conf at boot,
+      # leaving fs.inotify.max_user_instances at 128, which is too low for kind.
+      # See https://github.com/actions/runner-images/issues/15108
+      - name: Raise inotify limits
+        run: sudo sysctl -w fs.inotify.max_user_instances=1280 fs.inotify.max_user_watches=655360
+
       - name: Free Disk Space (Ubuntu)
         uses: jlumbroso/free-disk-space@36e9a5af4eddb91fc11aec4c6f6f79b3cc0cb523 # main
         with:
@@ -154,6 +160,12 @@ jobs:
         kube: ["1.35", "1.36", "1.37"]
 
     steps:
+      # ubuntu-26.04 runners do not apply the image's /etc/sysctl.conf at boot,
+      # leaving fs.inotify.max_user_instances at 128, which is too low for kind.
+      # See https://github.com/actions/runner-images/issues/15108
+      - name: Raise inotify limits
+        run: sudo sysctl -w fs.inotify.max_user_instances=1280 fs.inotify.max_user_watches=655360
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
