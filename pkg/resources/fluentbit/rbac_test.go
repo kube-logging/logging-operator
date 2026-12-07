@@ -37,7 +37,13 @@ func TestClusterRoleKubeletResources(t *testing.T) {
 		{
 			name:       "kubelet used",
 			useKubelet: "On",
-			expected:   []string{"pods", "namespaces", "nodes", "nodes/pods", "nodes/proxy"},
+			expected:   []string{"pods", "namespaces", "nodes", "nodes/proxy"},
+		},
+		{
+			name:                    "kubelet not used with fine-grained kubelet authorization",
+			useKubelet:              "Off",
+			kubeletFineGrainedAuthz: true,
+			expected:                []string{"pods", "namespaces"},
 		},
 		{
 			name:                    "kubelet used with fine-grained kubelet authorization",

@@ -71,10 +71,12 @@ func (r *Reconciler) clusterRole() (runtime.Object, reconciler.DesiredState, err
 	if *r.fluentbitSpec.Security.RoleBasedAccessControlCreate {
 		clusterRoleResources := []string{"pods", "namespaces"}
 		if r.fluentbitSpec.FilterKubernetes.UseKubelet == "On" {
-			// The kubelet authorizes /pods as nodes/pods when fine-grained kubelet authorization
-			// is enabled, and falls back to nodes/proxy otherwise.
-			clusterRoleResources = append(clusterRoleResources, "nodes", "nodes/pods")
-			if !r.fluentbitSpec.KubeletFineGrainedAuthz {
+			// nodes/proxy authorizes /pods whether or not the kubelet has fine-grained authorization,
+			// so nodes/pods is only granted in its place when the user opts in.
+			clusterRoleResources = append(clusterRoleResources, "nodes")
+			if r.fluentbitSpec.KubeletFineGrainedAuthz {
+				clusterRoleResources = append(clusterRoleResources, "nodes/pods")
+			} else {
 				clusterRoleResources = append(clusterRoleResources, "nodes/proxy")
 			}
 		}
