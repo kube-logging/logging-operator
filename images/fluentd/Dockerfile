@@ -18,7 +18,7 @@ RUN addgroup -S -g 101 fluent && adduser -S -G fluent -u 100 fluent \
  && apk add --no-cache \
         ca-certificates \
         tini libmaxminddb geoip \
-        snappy libssl3 libcrypto3 \
+        snappy libssl3 libcrypto3 jemalloc \
  && apk add --no-cache $BUILD_DEPS \
  # Remove fortify headers to fix PATH_MAX compilation errors in native gems
  && rm -rf /usr/include/fortify \
@@ -42,7 +42,9 @@ COPY entrypoint.sh /bin/
 COPY healthy.sh /bin/
 
 ENV FLUENTD_CONF="fluent.conf"
-ENV LD_PRELOAD=""
+ENV LD_PRELOAD="/usr/lib/libjemalloc.so.2"
+ENV MALLOC_CONF="dirty_decay_ms:400,muzzy_decay_ms:0,narenas:2,background_thread:true,thp:never,abort_conf:true"
+RUN grep -q libjemalloc /proc/self/maps
 EXPOSE 24224 5140
 
 USER fluent
