@@ -23,8 +23,29 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
+// rbacCreate reports whether the operator manages RBAC resources for Fluentd.
+// An unset Security block or field means the default (true) applies, matching FluentdSpec.SetDefaults.
+func (r *Reconciler) rbacCreate() bool {
+	return r.fluentdSpec.Security == nil ||
+		r.fluentdSpec.Security.RoleBasedAccessControlCreate == nil ||
+		*r.fluentdSpec.Security.RoleBasedAccessControlCreate
+}
+
+// createOpenShiftSCC reports whether the operator manages OpenShift SCC resources for Fluentd.
+// An unset Security block or field means the default (false) applies, matching FluentdSpec.SetDefaults.
+func (r *Reconciler) createOpenShiftSCC() bool {
+	return r.fluentdSpec.Security != nil &&
+		r.fluentdSpec.Security.CreateOpenShiftSCC != nil &&
+		*r.fluentdSpec.Security.CreateOpenShiftSCC
+}
+
+// hasServiceAccountOverride reports whether a custom service account name is configured.
+func (r *Reconciler) hasServiceAccountOverride() bool {
+	return r.fluentdSpec.Security != nil && r.fluentdSpec.Security.ServiceAccount != ""
+}
+
 func (r *Reconciler) role() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.RoleBasedAccessControlCreate {
+	if r.rbacCreate() {
 		return &rbacv1.Role{
 			ObjectMeta: r.FluentdObjectMeta(roleName, ComponentFluentd),
 			Rules: []rbacv1.PolicyRule{
@@ -43,7 +64,7 @@ func (r *Reconciler) role() (runtime.Object, reconciler.DesiredState, error) {
 }
 
 func (r *Reconciler) roleBinding() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.RoleBasedAccessControlCreate {
+	if r.rbacCreate() {
 		return &rbacv1.RoleBinding{
 			ObjectMeta: r.FluentdObjectMeta(roleBindingName, ComponentFluentd),
 			RoleRef: rbacv1.RoleRef{
@@ -67,7 +88,7 @@ func (r *Reconciler) roleBinding() (runtime.Object, reconciler.DesiredState, err
 }
 
 func (r *Reconciler) sccRole() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.CreateOpenShiftSCC {
+	if r.createOpenShiftSCC() {
 		return &rbacv1.Role{
 			ObjectMeta: r.FluentdObjectMeta(sccRoleName, ComponentFluentd),
 			Rules: []rbacv1.PolicyRule{
@@ -88,7 +109,7 @@ func (r *Reconciler) sccRole() (runtime.Object, reconciler.DesiredState, error) 
 }
 
 func (r *Reconciler) sccRoleBinding() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.CreateOpenShiftSCC {
+	if r.createOpenShiftSCC() {
 		return &rbacv1.RoleBinding{
 			ObjectMeta: r.FluentdObjectMeta(sccRoleName, ComponentFluentd),
 			RoleRef: rbacv1.RoleRef{
@@ -112,7 +133,7 @@ func (r *Reconciler) sccRoleBinding() (runtime.Object, reconciler.DesiredState, 
 }
 
 func (r *Reconciler) clusterRole() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.RoleBasedAccessControlCreate {
+	if r.rbacCreate() {
 		return &rbacv1.ClusterRole{
 			ObjectMeta: r.FluentdObjectMetaClusterScope(clusterRoleName, ComponentFluentd),
 			Rules: []rbacv1.PolicyRule{
@@ -155,7 +176,7 @@ func (r *Reconciler) clusterRole() (runtime.Object, reconciler.DesiredState, err
 }
 
 func (r *Reconciler) clusterRoleBinding() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.RoleBasedAccessControlCreate {
+	if r.rbacCreate() {
 		return &rbacv1.ClusterRoleBinding{
 			ObjectMeta: r.FluentdObjectMetaClusterScope(clusterRoleBindingName, ComponentFluentd),
 			RoleRef: rbacv1.RoleRef{
@@ -179,7 +200,7 @@ func (r *Reconciler) clusterRoleBinding() (runtime.Object, reconciler.DesiredSta
 }
 
 func (r *Reconciler) serviceAccount() (runtime.Object, reconciler.DesiredState, error) {
-	if *r.fluentdSpec.Security.RoleBasedAccessControlCreate && r.fluentdSpec.Security.ServiceAccount == "" {
+	if r.rbacCreate() && !r.hasServiceAccountOverride() {
 		desired := &corev1.ServiceAccount{
 			ObjectMeta: r.FluentdObjectMeta(defaultServiceAccountName, ComponentFluentd),
 		}
