@@ -132,6 +132,7 @@ func (r *Reconciler) statefulsetSpec() *appsv1.StatefulSetSpec {
 
 	sts := &appsv1.StatefulSetSpec{
 		PodManagementPolicy: appsv1.PodManagementPolicyType(r.fluentdSpec.Scaling.PodManagementPolicy),
+		UpdateStrategy:      r.fluentdSpec.Scaling.UpdateStrategy,
 		Selector: &metav1.LabelSelector{
 			MatchLabels: r.Logging.GetFluentdLabels(ComponentFluentd, *r.fluentdSpec),
 		},

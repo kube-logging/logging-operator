@@ -21,6 +21,7 @@ import (
 	"github.com/cisco-open/operator-tools/pkg/typeoverride"
 	"github.com/cisco-open/operator-tools/pkg/volume"
 	"github.com/spf13/cast"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -491,9 +492,10 @@ func (e *ExtraVolume) ApplyVolumeForPodSpec(spec *corev1.PodSpec) error {
 
 // FluentdScaling enables configuring the scaling behavior of the fluentd statefulset
 type FluentdScaling struct {
-	Replicas            int                `json:"replicas,omitempty"`
-	PodManagementPolicy string             `json:"podManagementPolicy,omitempty"`
-	Drain               FluentdDrainConfig `json:"drain,omitempty"`
+	Replicas            int                              `json:"replicas,omitempty"`
+	PodManagementPolicy string                           `json:"podManagementPolicy,omitempty"`
+	UpdateStrategy      appsv1.StatefulSetUpdateStrategy `json:"updateStrategy,omitempty"`
+	Drain               FluentdDrainConfig               `json:"drain,omitempty"`
 }
 
 // +kubebuilder:object:generate=true

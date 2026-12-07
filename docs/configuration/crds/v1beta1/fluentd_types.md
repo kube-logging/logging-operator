@@ -276,6 +276,9 @@ FluentdScaling enables configuring the scaling behavior of the fluentd statefuls
 ### replicas (int, optional) {#fluentdscaling-replicas}
 
 
+### updateStrategy (appsv1.StatefulSetUpdateStrategy, optional) {#fluentdscaling-updatestrategy}
+
+
 
 ## FluentdTLS
 
