@@ -307,8 +307,18 @@ func NewValidationReconciler( //nolint: gocyclo
 
 			resources.Fluentd.Configuration.Status.Active = new(true)
 			resources.Fluentd.Configuration.Status.Logging = resources.Logging.Name
+			resources.Fluentd.Configuration.Status.Problems = nil
+			if err := resources.Fluentd.Configuration.Spec.CheckMetricsPorts(); err != nil {
+				resources.Fluentd.Configuration.Status.Problems = append(resources.Fluentd.Configuration.Status.Problems, err.Error())
+			}
+			resources.Fluentd.Configuration.Status.ProblemsCount = len(resources.Fluentd.Configuration.Status.Problems)
 		} else {
 			resources.Logging.Status.FluentdConfigName = ""
+			if fluentdSpec := resources.Logging.Spec.FluentdSpec; fluentdSpec != nil {
+				if err := fluentdSpec.CheckMetricsPorts(); err != nil {
+					resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, err.Error())
+				}
+			}
 		}
 
 		if len(resources.SyslogNG.ExcessSyslogNGs) != 0 {

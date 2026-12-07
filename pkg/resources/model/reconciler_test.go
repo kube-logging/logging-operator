@@ -16,6 +16,7 @@ package model
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/cisco-open/operator-tools/pkg/secret"
@@ -101,6 +102,67 @@ func TestValidationReconciler_DefaultFlowRef(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestValidationReconciler_MetricsPortOverlap(t *testing.T) {
+	const wantProblem = "metrics ports 24231-24244 of 14 fluentd worker(s) overlap with port 24240, set metrics.port to a free range"
+	overlapping := v1beta1.FluentdSpec{Port: 24240, Workers: 14, Metrics: &v1beta1.Metrics{Port: 24231}}
+
+	scheme := runtime.NewScheme()
+	if err := v1beta1.AddToScheme(scheme); err != nil {
+		t.Fatalf("add to scheme: %v", err)
+	}
+
+	t.Run("inline fluentd", func(t *testing.T) {
+		logging := loggingFor()
+		logging.Spec.FluentdSpec = overlapping.DeepCopy()
+		cl := fake.NewClientBuilder().
+			WithScheme(scheme).
+			WithObjects(&logging).
+			WithStatusSubresource(&logging).
+			Build()
+
+		reconcile := NewValidationReconciler(cl, LoggingResources{Logging: logging}, stubSecretLoaderFactory{client: cl}, logr.Discard())
+		if _, err := reconcile(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		var got v1beta1.Logging
+		if err := cl.Get(context.Background(), client.ObjectKeyFromObject(&logging), &got); err != nil {
+			t.Fatalf("get logging: %v", err)
+		}
+		if !slices.Contains(got.Status.Problems, wantProblem) || got.Status.ProblemsCount != len(got.Status.Problems) {
+			t.Errorf("Logging status problems = %q (count %d), want %q", got.Status.Problems, got.Status.ProblemsCount, wantProblem)
+		}
+	})
+
+	t.Run("detached fluentd config", func(t *testing.T) {
+		logging := loggingFor()
+		fluentdConfig := v1beta1.FluentdConfig{
+			Name: "fluentd", Namespace: "test",
+			Spec:   overlapping,
+			Status: v1beta1.FluentdConfigStatus{Problems: []string{"stale problem"}, ProblemsCount: 1},
+		}
+		cl := fake.NewClientBuilder().
+			WithScheme(scheme).
+			WithObjects(&logging, &fluentdConfig).
+			WithStatusSubresource(&logging, &fluentdConfig).
+			Build()
+
+		res := LoggingResources{Logging: logging, Fluentd: FluentdLoggingResources{Configuration: &fluentdConfig}}
+		reconcile := NewValidationReconciler(cl, res, stubSecretLoaderFactory{client: cl}, logr.Discard())
+		if _, err := reconcile(context.Background()); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		var got v1beta1.FluentdConfig
+		if err := cl.Get(context.Background(), client.ObjectKeyFromObject(&fluentdConfig), &got); err != nil {
+			t.Fatalf("get fluentdconfig: %v", err)
+		}
+		if !slices.Equal(got.Status.Problems, []string{wantProblem}) || got.Status.ProblemsCount != 1 {
+			t.Errorf("FluentdConfig status problems = %q (count %d), want [%q]", got.Status.Problems, got.Status.ProblemsCount, wantProblem)
+		}
+	})
 }
 
 func Test_hasIntersection(t *testing.T) {

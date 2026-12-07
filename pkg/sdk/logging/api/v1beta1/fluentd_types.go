@@ -17,7 +17,6 @@ package v1beta1
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 
 	"github.com/cisco-open/operator-tools/pkg/typeoverride"
@@ -93,7 +92,7 @@ type FluentdSpec struct {
 	Security                  *Security                         `json:"security,omitempty"`
 	Scaling                   *FluentdScaling                   `json:"scaling,omitempty"`
 	// Number of Fluentd workers. With metrics enabled, each worker listens on its own port, from `metrics.port` to `metrics.port + workers - 1`.
-	// This range must not include an input port. If `metrics.port` is unset, it is 24231, or the port above the highest input port when 24231 would overlap.
+	// A range that includes an input port is reported as a problem on the status. If `metrics.port` is unset, it is 24231, or the port above the highest input port when 24231 would overlap.
 	Workers int32  `json:"workers,omitempty"`
 	RootDir string `json:"rootDir,omitempty"`
 	// Set the logging format. Allowed values are: "text" (default) and "json".
@@ -247,8 +246,11 @@ func (f *FluentdSpec) SetDefaults() error { //nolint: gocyclo
 			f.Port = defaultFluentdPort
 		}
 		if f.Metrics != nil {
-			if err := f.setMetricsPortDefault(); err != nil {
-				return err
+			if f.Metrics.Port == 0 {
+				f.Metrics.Port = defaultFluentdMetricsPort
+				if _, ok := f.metricsPortOverlap(); ok {
+					f.Metrics.Port = max(f.Port, f.forwardInputPort()) + 1
+				}
 			}
 			if f.Metrics.Timeout == "" {
 				f.Metrics.Timeout = "5s"
@@ -489,25 +491,25 @@ func (f *FluentdSpec) forwardInputPort() int32 {
 	return defaultFluentdPort
 }
 
-// setMetricsPortDefault keeps the metrics ports of all workers clear of the input ports.
+// metricsPortOverlap returns the input port that one of the workers' metrics ports falls on.
 // The Prometheus plugin makes each worker listen on Metrics.Port plus its worker index.
-func (f *FluentdSpec) setMetricsPortDefault() error {
-	inputPorts := []int32{f.Port, f.forwardInputPort()}
-	overlaps := func(port int32) bool {
-		return port >= f.Metrics.Port && port < f.Metrics.Port+f.Workers
-	}
-
-	if f.Metrics.Port == 0 {
-		f.Metrics.Port = defaultFluentdMetricsPort
-		if slices.ContainsFunc(inputPorts, overlaps) {
-			f.Metrics.Port = slices.Max(inputPorts) + 1
+func (f *FluentdSpec) metricsPortOverlap() (int32, bool) {
+	for _, port := range []int32{f.Port, f.forwardInputPort()} {
+		if port >= f.Metrics.Port && port < f.Metrics.Port+f.Workers {
+			return port, true
 		}
+	}
+	return 0, false
+}
+
+// CheckMetricsPorts reports an explicit metrics.port that puts a worker's metrics endpoint on an input port.
+func (f *FluentdSpec) CheckMetricsPorts() error {
+	if !f.Metrics.IsEnabled() {
 		return nil
 	}
-
-	if i := slices.IndexFunc(inputPorts, overlaps); i >= 0 && f.Metrics.IsEnabled() {
+	if port, ok := f.metricsPortOverlap(); ok {
 		return fmt.Errorf("metrics ports %d-%d of %d fluentd worker(s) overlap with port %d, set metrics.port to a free range",
-			f.Metrics.Port, f.Metrics.Port+f.Workers-1, f.Workers, inputPorts[i])
+			f.Metrics.Port, f.Metrics.Port+f.Workers-1, f.Workers, port)
 	}
 	return nil
 }

@@ -28,11 +28,10 @@ import (
 // so every one of those ports has to stay clear of the forward input.
 func TestFluentdSpecSetDefaultsWorkerMetricsPorts(t *testing.T) {
 	tests := []struct {
-		name             string
-		spec             FluentdSpec
-		inputPort        int32
-		wantMetricsPort  int32
-		wantErrorMessage string
+		name            string
+		spec            FluentdSpec
+		inputPort       int32
+		wantMetricsPort int32
 	}{
 		{
 			name:            "single worker keeps the default",
@@ -84,44 +83,19 @@ func TestFluentdSpecSetDefaultsWorkerMetricsPorts(t *testing.T) {
 			inputPort:       24240,
 			wantMetricsPort: 24220,
 		},
-		{
-			name:             "explicit overlapping port is rejected",
-			spec:             FluentdSpec{Workers: 14, Metrics: &Metrics{Port: 24231}},
-			inputPort:        24240,
-			wantErrorMessage: "metrics ports 24231-24244 of 14 fluentd worker(s) overlap with port 24240",
-		},
-		{
-			name:             "explicit port equal to the input port is rejected",
-			spec:             FluentdSpec{Metrics: &Metrics{Port: 24240}},
-			inputPort:        24240,
-			wantErrorMessage: "metrics ports 24240-24240 of 1 fluentd worker(s) overlap with port 24240",
-		},
-		{
-			name:            "overlap is ignored while metrics are disabled",
-			spec:            FluentdSpec{Workers: 14, Metrics: &Metrics{Port: 24231, Enabled: new(false)}},
-			inputPort:       24240,
-			wantMetricsPort: 24231,
-		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			spec := tt.spec.DeepCopy()
 
-			err := spec.SetDefaults()
-			if tt.wantErrorMessage != "" {
-				require.ErrorContains(t, err, tt.wantErrorMessage)
-				return
-			}
-			require.NoError(t, err)
+			require.NoError(t, spec.SetDefaults())
 
-			if spec.Metrics.IsEnabled() {
-				var workerPorts []int32
-				for worker := range spec.Workers {
-					workerPorts = append(workerPorts, spec.Metrics.Port+worker)
-				}
-				assert.NotContains(t, workerPorts, tt.inputPort, "a worker's metrics port collides with the forward input")
+			var workerPorts []int32
+			for worker := range spec.Workers {
+				workerPorts = append(workerPorts, spec.Metrics.Port+worker)
 			}
+			assert.NotContains(t, workerPorts, tt.inputPort, "a worker's metrics port collides with the forward input")
 			assert.Equal(t, tt.wantMetricsPort, spec.Metrics.Port)
 
 			require.NoError(t, spec.SetDefaults(), "defaulting twice must be stable")
@@ -137,4 +111,62 @@ func TestFluentdSpecSetDefaultsMetricsAnnotationFollowsPort(t *testing.T) {
 
 	assert.Equal(t, fmt.Sprint(spec.Metrics.Port), spec.Annotations["prometheus.io/port"])
 	assert.Equal(t, "24241", spec.Annotations["prometheus.io/port"])
+}
+
+func TestFluentdSpecCheckMetricsPorts(t *testing.T) {
+	tests := []struct {
+		name    string
+		spec    FluentdSpec
+		wantErr string
+	}{
+		{
+			name: "defaulted port",
+			spec: FluentdSpec{Workers: 14, Metrics: &Metrics{}},
+		},
+		{
+			name: "explicit port clear of the input ports",
+			spec: FluentdSpec{Workers: 14, Metrics: &Metrics{Port: 24220}},
+		},
+		{
+			name:    "explicit port whose range reaches the input port",
+			spec:    FluentdSpec{Workers: 14, Metrics: &Metrics{Port: 24231}},
+			wantErr: "metrics ports 24231-24244 of 14 fluentd worker(s) overlap with port 24240, set metrics.port to a free range",
+		},
+		{
+			name:    "explicit port equal to the input port",
+			spec:    FluentdSpec{Metrics: &Metrics{Port: 24240}},
+			wantErr: "metrics ports 24240-24240 of 1 fluentd worker(s) overlap with port 24240, set metrics.port to a free range",
+		},
+		{
+			name: "explicit port overlapping a custom forward input port",
+			spec: FluentdSpec{
+				Workers:            5,
+				Metrics:            &Metrics{Port: 24231},
+				ForwardInputConfig: &input.ForwardInputConfig{Port: "24233"},
+			},
+			wantErr: "metrics ports 24231-24235 of 5 fluentd worker(s) overlap with port 24233, set metrics.port to a free range",
+		},
+		{
+			name: "metrics disabled",
+			spec: FluentdSpec{Workers: 14, Metrics: &Metrics{Port: 24231, Enabled: new(false)}},
+		},
+		{
+			name: "metrics not configured",
+			spec: FluentdSpec{Workers: 14},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			spec := tt.spec.DeepCopy()
+			require.NoError(t, spec.SetDefaults())
+
+			err := spec.CheckMetricsPorts()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.wantErr)
+		})
+	}
 }
