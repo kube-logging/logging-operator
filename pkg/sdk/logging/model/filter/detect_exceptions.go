@@ -30,7 +30,7 @@ This filter plugin consumes a log stream of JSON objects which contain single-li
 
 > Note: As Tag management is not supported yet, this Plugin is **mutually exclusive** with [Tag normaliser](../tagnormaliser)
 
-> Note: The plugin doesn't support [multiple Fluentd workers](https://docs.fluentd.org/deployment/multi-process-workers). If the Fluentd `workers` setting is greater than 1, flows using this filter are reported as invalid and the Fluentd configuration is not updated, unless `skipInvalidResources` is enabled on the Logging resource, in which case these flows are skipped.
+> Note: The plugin doesn't support [multiple Fluentd workers](https://docs.fluentd.org/deployment/multi-process-workers). If the Fluentd `workers` setting is greater than 1, flows using this filter are reported as invalid and reconciliation of the Logging resource stops until they are fixed, so neither the Fluentd nor the Fluent Bit resources are updated. To skip these flows and apply the rest of the configuration instead, enable `skipInvalidResources` on the Logging resource. This is recommended when flow authors don't own the Logging resource. Using the filter in `globalFilters` or `defaultFlow` always stops reconciliation, and the problem is reported in the status of the Logging resource.
 
 ## Example output configurations
 

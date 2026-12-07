@@ -332,6 +332,17 @@ func NewValidationReconciler( //nolint: gocyclo
 			}
 		}
 
+		// skipInvalidResources only skips flows, so detectExceptions in the global filters or the default flow
+		// fails the whole configuration build. Report it on the Logging, as there is no flow status to put it on.
+		if multiWorker {
+			if plugins.HasDetectExceptionsFilter(resources.Logging.Spec.GlobalFilters) {
+				resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, fmt.Sprintf("spec.globalFilters: %s", plugins.ErrDetectExceptionsMultiWorker))
+			}
+			if defaultFlow := resources.Logging.Spec.DefaultFlowSpec; defaultFlow != nil && plugins.HasDetectExceptionsFilter(defaultFlow.Filters) {
+				resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, fmt.Sprintf("spec.defaultFlow.filters: %s", plugins.ErrDetectExceptionsMultiWorker))
+			}
+		}
+
 		if len(resources.SyslogNG.ExcessSyslogNGs) != 0 {
 			logger.Info("Excess SyslogNG CRDs found")
 			resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, "multiple syslog-ng configurations found, couldn't associate it with logging")
