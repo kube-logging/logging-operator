@@ -20,7 +20,6 @@ import (
 	"testing"
 
 	"github.com/go-logr/logr"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -70,7 +69,7 @@ func TestConfigFinalizerPatchesOnlyFinalizers(t *testing.T) {
 			reconcile: func(r *LoggingReconciler, ctx context.Context, logging *loggingv1beta1.Logging, external bool) (bool, error) {
 				var fluentdConfig *loggingv1beta1.FluentdConfig
 				if external {
-					fluentdConfig = &loggingv1beta1.FluentdConfig{ObjectMeta: metav1.ObjectMeta{Name: "external", Namespace: "default"}}
+					fluentdConfig = &loggingv1beta1.FluentdConfig{Name: "external", Namespace: "default"}
 				}
 				return r.fluentdConfigFinalizer(ctx, logging, fluentdConfig)
 			},
@@ -81,7 +80,7 @@ func TestConfigFinalizerPatchesOnlyFinalizers(t *testing.T) {
 			reconcile: func(r *LoggingReconciler, ctx context.Context, logging *loggingv1beta1.Logging, external bool) (bool, error) {
 				var syslogNGConfig *loggingv1beta1.SyslogNGConfig
 				if external {
-					syslogNGConfig = &loggingv1beta1.SyslogNGConfig{ObjectMeta: metav1.ObjectMeta{Name: "external", Namespace: "default"}}
+					syslogNGConfig = &loggingv1beta1.SyslogNGConfig{Name: "external", Namespace: "default"}
 				}
 				return r.syslogNGConfigFinalizer(ctx, logging, syslogNGConfig)
 			},
@@ -97,7 +96,7 @@ func TestConfigFinalizerPatchesOnlyFinalizers(t *testing.T) {
 			}
 
 			logging := &loggingv1beta1.Logging{
-				ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "default"},
+				Name: "test", Namespace: "default",
 				Spec: loggingv1beta1.LoggingSpec{
 					LoggingRef:       "test",
 					ControlNamespace: "default",
