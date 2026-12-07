@@ -102,6 +102,15 @@
       ]
     },
     {
+      "matchDepNames": [
+        "bigdecimal"
+      ],
+      "allowedVersions": "<4",
+      "description": [
+        "fluent-plugin-kafka requires bigdecimal ~> 3.1; with a 4.x in the image Fluentd cannot load the Kafka output (#2353). Lift when a fluent-plugin-kafka release accepts bigdecimal 4, together with the removal of the bundled copy in images/fluentd/Dockerfile."
+      ]
+    },
+    {
       "matchPackageNames": [
         "k8s.io/client-go"
       ],
