@@ -114,7 +114,13 @@ type FluentbitSpec struct {
 	// Parameters for Kubernetes metadata filter
 	FilterKubernetes FilterKubernetes `json:"filterKubernetes,omitempty"`
 	// Disable Kubernetes metadata filter
-	DisableKubernetesFilter *bool         `json:"disableKubernetesFilter,omitempty"`
+	DisableKubernetesFilter *bool `json:"disableKubernetesFilter,omitempty"`
+	// Grant nodes/pods instead of nodes/proxy in the Fluent Bit ClusterRole when filterKubernetes.Use_Kubelet is On.
+	// This needs the kubelet's KubeletFineGrainedAuthz feature gate on every node (on by default in kubelet 1.33+,
+	// always on from 1.36). On a node without it the kubelet rejects /pods, Fluent Bit only logs that at debug level,
+	// and records from that node lose their pod metadata, so flows that select by label stop matching.
+	// The operator's own ClusterRole needs nodes/pods for this, which matters if you manage that role yourself.
+	KubeletFineGrainedAuthz bool          `json:"kubeletFineGrainedAuthz,omitempty"`
 	BufferStorage           BufferStorage `json:"bufferStorage,omitempty"`
 	// +docLink:"volume.KubernetesVolume,https://github.com/cisco-open/operator-tools/tree/master/docs/types"
 	BufferStorageVolume       volume.KubernetesVolume     `json:"bufferStorageVolume,omitempty"`
@@ -148,6 +154,12 @@ type FluentbitSpec struct {
 	// Available in Logging operator version 4.4 and later.
 	HealthCheck     *HealthCheck `json:"healthCheck,omitempty"`
 	ConfigHotReload *HotReload   `json:"configHotReload,omitempty"`
+
+	// +listType=map
+	// +listMapKey=name
+
+	// Configure sidecar containers in Fluent Bit pods, for example: [https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml](https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml).
+	SidecarContainers []corev1.Container `json:"sidecarContainers,omitempty"`
 }
 
 // FluentbitStatus defines the resource status for FluentbitAgent

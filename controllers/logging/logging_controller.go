@@ -106,7 +106,7 @@ func (r *LoggingReconciler) clusterIPFamilies(ctx context.Context, logging *logg
 // +kubebuilder:rbac:groups=extensions;policy,resources=podsecuritypolicies,verbs=get;list;watch;create;update;patch;delete;use
 // +kubebuilder:rbac:groups=apps,resources=statefulsets;daemonsets;replicasets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=services;persistentvolumeclaims;serviceaccounts;pods,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups="",resources=nodes;namespaces;endpoints;nodes/proxy,verbs=get;list;watch
+// +kubebuilder:rbac:groups="",resources=nodes;namespaces;endpoints;nodes/pods;nodes/proxy,verbs=get;list;watch
 // +kubebuilder:rbac:groups="";events.k8s.io,resources=events,verbs=create;get;list;watch
 // +kubebuilder:rbac:groups="rbac.authorization.k8s.io",resources=clusterroles;clusterrolebindings;roles;rolebindings,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=prometheusrules;servicemonitors,verbs=get;list;watch;create;update;patch;delete
@@ -344,8 +344,9 @@ func (r *LoggingReconciler) fluentdConfigFinalizer(ctx context.Context, logging 
 	if logging.DeletionTimestamp.IsZero() {
 		if externalFluentd != nil && !controllerutil.ContainsFinalizer(logging, FluentdConfigFinalizer) {
 			r.Log.Info("adding fluentdconfig finalizer")
+			patch := client.MergeFromWithOptions(logging.DeepCopy(), client.MergeFromWithOptimisticLock{})
 			controllerutil.AddFinalizer(logging, FluentdConfigFinalizer)
-			if err := r.Update(ctx, logging); err != nil {
+			if err := r.Patch(ctx, logging, patch); err != nil {
 				return true, err
 			}
 		}
@@ -357,8 +358,9 @@ func (r *LoggingReconciler) fluentdConfigFinalizer(ctx context.Context, logging 
 
 	if controllerutil.ContainsFinalizer(logging, FluentdConfigFinalizer) && externalFluentd == nil {
 		r.Log.Info("removing fluentdconfig finalizer")
+		patch := client.MergeFromWithOptions(logging.DeepCopy(), client.MergeFromWithOptimisticLock{})
 		controllerutil.RemoveFinalizer(logging, FluentdConfigFinalizer)
-		if err := r.Update(ctx, logging); err != nil {
+		if err := r.Patch(ctx, logging, patch); err != nil {
 			return true, err
 		}
 	}
@@ -370,8 +372,9 @@ func (r *LoggingReconciler) syslogNGConfigFinalizer(ctx context.Context, logging
 	if logging.DeletionTimestamp.IsZero() {
 		if externalSyslogNG != nil && !controllerutil.ContainsFinalizer(logging, SyslogNGConfigFinalizer) {
 			r.Log.Info("adding syslogngconfig finalizer")
+			patch := client.MergeFromWithOptions(logging.DeepCopy(), client.MergeFromWithOptimisticLock{})
 			controllerutil.AddFinalizer(logging, SyslogNGConfigFinalizer)
-			if err := r.Update(ctx, logging); err != nil {
+			if err := r.Patch(ctx, logging, patch); err != nil {
 				return true, err
 			}
 		}
@@ -383,8 +386,9 @@ func (r *LoggingReconciler) syslogNGConfigFinalizer(ctx context.Context, logging
 
 	if controllerutil.ContainsFinalizer(logging, SyslogNGConfigFinalizer) && externalSyslogNG == nil {
 		r.Log.Info("removing syslogngconfig finalizer")
+		patch := client.MergeFromWithOptions(logging.DeepCopy(), client.MergeFromWithOptimisticLock{})
 		controllerutil.RemoveFinalizer(logging, SyslogNGConfigFinalizer)
-		if err := r.Update(ctx, logging); err != nil {
+		if err := r.Patch(ctx, logging, patch); err != nil {
 			return true, err
 		}
 	}

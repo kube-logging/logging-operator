@@ -172,6 +172,11 @@ Available in Logging operator version 4.4 and later.
 ### inputTail (InputTail, optional) {#fluentbitspec-inputtail}
 
 
+### kubeletFineGrainedAuthz (bool, optional) {#fluentbitspec-kubeletfinegrainedauthz}
+
+Grant nodes/pods instead of nodes/proxy in the Fluent Bit ClusterRole when filterKubernetes.Use_Kubelet is On. This needs the kubelet's KubeletFineGrainedAuthz feature gate on every node (on by default in kubelet 1.33+, always on from 1.36). On a node without it the kubelet rejects /pods, Fluent Bit only logs that at debug level, and records from that node lose their pod metadata, so flows that select by label stop matching. The operator's own ClusterRole needs nodes/pods for this, which matters if you manage that role yourself. 
+
+
 ### labels (map[string]string, optional) {#fluentbitspec-labels}
 
 
@@ -230,6 +235,11 @@ Deprecated, use positiondb
 
 
 ### serviceAccount (*typeoverride.ServiceAccount, optional) {#fluentbitspec-serviceaccount}
+
+
+### sidecarContainers ([]corev1.Container, optional) {#fluentbitspec-sidecarcontainers}
+
+Configure sidecar containers in Fluent Bit pods, for example: [https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml](https://github.com/kube-logging/logging-operator/blob/master/config/samples/fluentbit_sidecars.yaml). 
 
 
 ### syslogng_output (*FluentbitTCPOutput, optional) {#fluentbitspec-syslogng_output}

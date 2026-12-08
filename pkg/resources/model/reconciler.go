@@ -50,6 +50,9 @@ func NewValidationReconciler( //nolint: gocyclo
 			})
 		}
 
+		_, fluentdSpec := resources.GetFluentd()
+		multiWorker := fluentdSpec != nil && fluentdSpec.Workers > 1
+
 		for i := range resources.Fluentd.ClusterOutputs {
 			output := &resources.Fluentd.ClusterOutputs[i]
 			registerForPatching(output)
@@ -126,6 +129,10 @@ func NewValidationReconciler( //nolint: gocyclo
 				flow.Status.Problems = append(flow.Status.Problems, plugins.ErrRawFilterDisabled.Error())
 			}
 
+			if multiWorker && plugins.HasDetectExceptionsFilter(flow.Spec.Filters) {
+				flow.Status.Problems = append(flow.Status.Problems, plugins.ErrDetectExceptionsMultiWorker.Error())
+			}
+
 			for _, ref := range flow.Spec.GlobalOutputRefs {
 				switch output := resources.Fluentd.ClusterOutputs.FindByName(ref); {
 				case output == nil:
@@ -156,6 +163,10 @@ func NewValidationReconciler( //nolint: gocyclo
 
 			if !resources.Logging.Spec.EnableRawFluentdFilter && plugins.HasRawFilter(flow.Spec.Filters) {
 				flow.Status.Problems = append(flow.Status.Problems, plugins.ErrRawFilterDisabled.Error())
+			}
+
+			if multiWorker && plugins.HasDetectExceptionsFilter(flow.Spec.Filters) {
+				flow.Status.Problems = append(flow.Status.Problems, plugins.ErrDetectExceptionsMultiWorker.Error())
 			}
 
 			hasValidOutput := false
@@ -307,8 +318,29 @@ func NewValidationReconciler( //nolint: gocyclo
 
 			resources.Fluentd.Configuration.Status.Active = new(true)
 			resources.Fluentd.Configuration.Status.Logging = resources.Logging.Name
+			resources.Fluentd.Configuration.Status.Problems = nil
+			if err := resources.Fluentd.Configuration.Spec.CheckMetricsPorts(); err != nil {
+				resources.Fluentd.Configuration.Status.Problems = append(resources.Fluentd.Configuration.Status.Problems, err.Error())
+			}
+			resources.Fluentd.Configuration.Status.ProblemsCount = len(resources.Fluentd.Configuration.Status.Problems)
 		} else {
 			resources.Logging.Status.FluentdConfigName = ""
+			if fluentdSpec := resources.Logging.Spec.FluentdSpec; fluentdSpec != nil {
+				if err := fluentdSpec.CheckMetricsPorts(); err != nil {
+					resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, err.Error())
+				}
+			}
+		}
+
+		// skipInvalidResources only skips flows, so detectExceptions in the global filters or the default flow
+		// fails the whole configuration build. Report it on the Logging, as there is no flow status to put it on.
+		if multiWorker {
+			if plugins.HasDetectExceptionsFilter(resources.Logging.Spec.GlobalFilters) {
+				resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, fmt.Sprintf("spec.globalFilters: %s", plugins.ErrDetectExceptionsMultiWorker))
+			}
+			if defaultFlow := resources.Logging.Spec.DefaultFlowSpec; defaultFlow != nil && plugins.HasDetectExceptionsFilter(defaultFlow.Filters) {
+				resources.Logging.Status.Problems = append(resources.Logging.Status.Problems, fmt.Sprintf("spec.defaultFlow.filters: %s", plugins.ErrDetectExceptionsMultiWorker))
+			}
 		}
 
 		if len(resources.SyslogNG.ExcessSyslogNGs) != 0 {
