@@ -226,6 +226,7 @@ func newConfigMapReloader(spec *v1beta1.FluentdSpec) *corev1.Container {
 		args = append(args,
 			"--volume-dir-archive=/tmp/archive",
 			"--dir-for-unarchive=/fluentd/app-config",
+			fmt.Sprintf("--volume-dir=%s", OutputSecretPath),
 			fmt.Sprintf("-webhook-url=http://127.0.0.1:24444/api/config.%s",
 				map[bool]string{true: "gracefulReload", false: "reload"}[spec.ConfigReloaderUseGracefulReloadWebhook]),
 		)
@@ -245,11 +246,11 @@ func newConfigMapReloader(spec *v1beta1.FluentdSpec) *corev1.Container {
 			Name:      "config",
 			MountPath: "/fluentd/etc",
 		})
-		vm = append(vm, corev1.VolumeMount{
-			Name:      "output-secret",
-			MountPath: OutputSecretPath,
-		})
 	}
+	vm = append(vm, corev1.VolumeMount{
+		Name:      "output-secret",
+		MountPath: OutputSecretPath,
+	})
 
 	c := &corev1.Container{
 		Name:            "config-reloader",
