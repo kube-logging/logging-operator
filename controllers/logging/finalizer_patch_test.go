@@ -17,20 +17,15 @@ package controllers
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/go-logr/logr"
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
-	"sigs.k8s.io/controller-runtime/pkg/envtest"
 
 	loggingv1beta1 "github.com/kube-logging/logging-operator/pkg/sdk/logging/api/v1beta1"
 )
@@ -135,6 +130,12 @@ func TestConfigFinalizerPatchesOnlyFinalizers(t *testing.T) {
 			assertFinalizerRequest(t, recorder, tt.finalizer)
 			assertStoredLogging(t, recorder, logging, tt.finalizer)
 
+			// The add-phase Patch decodes the server response, so the in-memory object
+			// no longer carries the defaults set above; set them again so the removal
+			// patch is exercised with the same in-memory state.
+			inMemory.Spec.ClusterDomain = &clusterDomain
+			inMemory.Spec.FluentdSpec = &loggingv1beta1.FluentdSpec{}
+
 			if _, err := tt.reconcile(r, ctx, inMemory, false); err != nil {
 				t.Fatalf("removing finalizer: %v", err)
 			}
@@ -218,61 +219,28 @@ func assertStoredLogging(t *testing.T, recorder *recordingClient, logging *loggi
 // TestConfigFinalizerPatchConflict checks the resourceVersion precondition on the
 // finalizer patches: patching from a stale copy must be rejected with a conflict
 // instead of replacing metadata.finalizers, which would silently drop a finalizer
-// added concurrently by another controller. The fake client does not enforce
-// resourceVersion, so this test runs against envtest.
+// added concurrently by another controller. The fake client enforces
+// resourceVersion, so patching from a stale copy returns Conflict.
 func TestConfigFinalizerPatchConflict(t *testing.T) {
-	assets := os.Getenv("ENVTEST_BINARY_ASSETS")
-	if assets == "" {
-		assets = os.Getenv("KUBEBUILDER_ASSETS")
-	}
-	env := &envtest.Environment{
-		CRDDirectoryPaths:     []string{filepath.Join("..", "..", "config", "crd", "bases")},
-		BinaryAssetsDirectory: assets,
-	}
-	cfg, err := env.Start()
-	if err != nil {
-		t.Fatalf("starting envtest: %v", err)
-	}
-	defer func() {
-		if err := env.Stop(); err != nil {
-			t.Errorf("stopping envtest: %v", err)
-		}
-	}()
+	const otherFinalizer = "example.com/other-controller"
 
-	ctx := context.Background()
-	scheme := runtime.NewScheme()
-	if err := loggingv1beta1.AddToScheme(scheme); err != nil {
-		t.Fatal(err)
-	}
-	if err := corev1.AddToScheme(scheme); err != nil {
-		t.Fatal(err)
-	}
-	c, err := client.New(cfg, client.Options{Scheme: scheme})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	const (
-		namespace      = "finalizer-conflict"
-		otherFinalizer = "example.com/other-controller"
-	)
-	if err := c.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}}); err != nil {
-		t.Fatal(err)
-	}
-
-	r := NewLoggingReconciler(c, nil, logr.Discard())
 	for _, tt := range configFinalizerCases() {
 		t.Run(tt.name, func(t *testing.T) {
-			logging := &loggingv1beta1.Logging{
-				ObjectMeta: metav1.ObjectMeta{Name: tt.name, Namespace: namespace},
-				Spec: loggingv1beta1.LoggingSpec{
-					LoggingRef:       tt.name,
-					ControlNamespace: namespace,
-				},
-			}
-			if err := c.Create(ctx, logging); err != nil {
+			ctx := context.Background()
+			scheme := runtime.NewScheme()
+			if err := loggingv1beta1.AddToScheme(scheme); err != nil {
 				t.Fatal(err)
 			}
+
+			logging := &loggingv1beta1.Logging{
+				Name: tt.name, Namespace: "default",
+				Spec: loggingv1beta1.LoggingSpec{
+					LoggingRef:       tt.name,
+					ControlNamespace: "default",
+				},
+			}
+			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(logging).Build()
+			r := NewLoggingReconciler(c, nil, logr.Discard())
 
 			stale := &loggingv1beta1.Logging{}
 			if err := c.Get(ctx, client.ObjectKeyFromObject(logging), stale); err != nil {
