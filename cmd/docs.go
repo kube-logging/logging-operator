@@ -107,6 +107,7 @@ func crds() {
 		".*.deepcopy",
 		".*_test",
 		".*_info",
+		"image_registry",
 	}
 
 	lister.DefaultValueFromTagExtractor = func(tag string) string {

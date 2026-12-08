@@ -31,6 +31,7 @@ func (r *Reconciler) placeholderPodFor(pvc corev1.PersistentVolumeClaim) *corev1
 					ImagePullPolicy: corev1.PullPolicy(r.fluentdSpec.Scaling.Drain.PauseImage.PullPolicy),
 				},
 			},
+			ImagePullSecrets:              r.fluentdSpec.Image.ImagePullSecrets,
 			NodeSelector:                  r.fluentdSpec.NodeSelector,
 			Tolerations:                   r.fluentdSpec.Tolerations,
 			Affinity:                      r.fluentdSpec.Affinity,

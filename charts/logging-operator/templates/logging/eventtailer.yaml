@@ -9,7 +9,7 @@ spec:
   {{- if or .image.repository .image.tag .image.pullPolicy .image.imagePullSecrets }}
   image:
     {{- with .image.repository }}
-    repository: {{ . }}
+    repository: {{ if eq . "ghcr.io/kube-logging/eventrouter" }}{{ include "logging-operator.image" (dict "context" $ "image" .) }}{{ else }}{{ . }}{{ end }}
     {{- end }}
     {{- with .image.tag }}
     tag: {{ . | quote }}
