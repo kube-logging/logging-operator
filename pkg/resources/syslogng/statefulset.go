@@ -106,7 +106,19 @@ func (r *Reconciler) statefulset() (runtime.Object, reconciler.DesiredState, err
 		}
 	}
 
-	return desired, reconciler.StatePresent, nil
+	// keep the replicas of an external scaler (HPA, KEDA) when the overrides do not set them
+	beforeUpdateHook := reconciler.DesiredStateHook(func(current runtime.Object) error {
+		if s, ok := current.(*appsv1.StatefulSet); ok {
+			if desired.Spec.Replicas == nil {
+				desired.Spec.Replicas = s.Spec.Replicas
+			}
+		} else {
+			return errors.Errorf("failed to cast statefulset object %+v", current)
+		}
+		return nil
+	})
+
+	return desired, beforeUpdateHook, nil
 }
 
 func syslogNGContainer(spec *v1beta1.SyslogNGSpec) corev1.Container {
