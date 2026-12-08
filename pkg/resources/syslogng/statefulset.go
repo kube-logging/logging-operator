@@ -377,7 +377,7 @@ func configReloadContainer(spec *v1beta1.SyslogNGSpec) corev1.Container {
 			// scrapes. The command API keeps its own default and stays on loopback.
 			"-metrics-port", fmt.Sprint(model.ConfigReloaderMetricsPort),
 			"-cfgjson",
-			generateConfigReloaderConfig(configDir),
+			generateConfigReloaderConfig(configDir, OutputSecretPath),
 		},
 		Ports: model.GeneratePortsConfigReloader(),
 		// A watch that fails to register leaves this container Running while it
@@ -396,7 +396,7 @@ func configReloadContainer(spec *v1beta1.SyslogNGSpec) corev1.Container {
 	return container
 }
 
-func generateConfigReloaderConfig(configDir string) string {
+func generateConfigReloaderConfig(configDir, outputSecretDir string) string {
 	return fmt.Sprintf(`
 	{
 		"events": {
@@ -414,11 +414,26 @@ func generateConfigReloaderConfig(configDir string) string {
 					"command": "echo RELOAD | socat - UNIX-CONNECT:%s"
 				}
 			  }
+			],
+			"%s" :
+			[
+			  {
+				"exec": {
+				  "key": "output-secret-info",
+				  "command": "echo $(date) output secret changed!"
+				}
+			  },
+			  {
+				"exec": {
+					"key": "output-secret-reload",
+					"command": "echo RELOAD | socat - UNIX-CONNECT:%s"
+				}
+			  }
 			]
 		  }
 		}
 	  }
-	`, filepath.Join(configDir, "..data"), socketPath)
+	`, filepath.Join(configDir, "..data"), socketPath, filepath.Join(outputSecretDir, "..data"), socketPath)
 }
 
 func sliceAny[S ~[]E, E any](s S, fn func(E) bool) bool {
