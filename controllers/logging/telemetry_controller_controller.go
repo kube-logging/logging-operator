@@ -62,7 +62,7 @@ func (r *TelemetryControllerReconciler) Reconcile(ctx context.Context, req ctrl.
 		return reconcile.Result{}, client.IgnoreNotFound(err)
 	}
 
-	if logging.Spec.RouteConfig.EnableTelemetryControllerRoute {
+	if logging.Spec.RouteConfig != nil && logging.Spec.RouteConfig.EnableTelemetryControllerRoute {
 		log.Info("Reconciling Logging resource for Telemetry controller", "name", logging.Name)
 
 		objectsToCreate := r.createTelemetryControllerResources(log, &logging)
