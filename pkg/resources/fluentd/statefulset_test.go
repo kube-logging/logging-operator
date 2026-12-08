@@ -76,16 +76,15 @@ func TestStatefulSetKeepsExternallyManagedReplicas(t *testing.T) {
 }
 
 func TestConfigReloaderWatchesOutputSecret(t *testing.T) {
-	for _, compress := range []bool(false, true) {
-		t.Run(fmt.Sprint("compressConfigFile=%v", compress), func(t *testing.T) {
-			r := newCheckPodReconciler(t, spec, nil)
-			c := newConfigMapReloader(spec)
+	for _, compress := range []bool{false, true} {
+		t.Run(fmt.Sprintf("compressConfigFile=%v", compress), func(t *testing.T) {
+			r := newCheckPodReconciler(t, &v1beta1.FluentdSpec{CompressConfigFile: compress}, nil)
 
-			require.Contains(t, watchedDirs(c.Args), OutputSecretPath,
-				"reloader does not watch the output secret, args: %v", c.Args)
+			c := newConfigMapReloader(r.fluentdSpec)
 
+			require.Contains(t, c.Args, "--volume-dir="+OutputSecretPath)
 			mount := kubetool.FindVolumeMountByName(c.VolumeMounts, "output-secret")
-			require.NotNill(t, mount, "reloader has no output-secret mount, mounts: %v", c.VolumeMounts)
+			require.NotNil(t, mount)
 			require.Equal(t, OutputSecretPath, mount.MountPath)
 		})
 	}
