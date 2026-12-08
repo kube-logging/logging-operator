@@ -16,6 +16,7 @@ package fluentd
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/kube-logging/logging-operator/pkg/resources/kubetool"
 	"github.com/kube-logging/logging-operator/pkg/sdk/logging/api/v1beta1"
 )
 
@@ -69,6 +71,22 @@ func TestStatefulSetKeepsExternallyManagedReplicas(t *testing.T) {
 			sts, ok := object.(*appsv1.StatefulSet)
 			require.True(t, ok)
 			require.Equal(t, test.expected, sts.Spec.Replicas)
+		})
+	}
+}
+
+func TestConfigReloaderWatchesOutputSecret(t *testing.T) {
+	for _, compress := range []bool(false, true) {
+		t.Run(fmt.Sprint("compressConfigFile=%v", compress), func(t *testing.T) {
+			r := newCheckPodReconciler(t, spec, nil)
+			c := newConfigMapReloader(spec)
+
+			require.Contains(t, watchedDirs(c.Args), OutputSecretPath,
+				"reloader does not watch the output secret, args: %v", c.Args)
+
+			mount := kubetool.FindVolumeMountByName(c.VolumeMounts, "output-secret")
+			require.NotNill(t, mount, "reloader has no output-secret mount, mounts: %v", c.VolumeMounts)
+			require.Equal(t, OutputSecretPath, mount.MountPath)
 		})
 	}
 }
