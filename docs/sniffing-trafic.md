@@ -122,11 +122,10 @@ kind: ClusterFlow
 metadata:
   name: sniffing-demo-containers
 spec:
-  filters:
-  selectors:
-    match:
-      labels:
-        app: pod-info-logger
-  outputRefs:
+  match:
+    - select:
+        labels:
+          app: pod-info-logger
+  globalOutputRefs:
     - sniffer
 ```
