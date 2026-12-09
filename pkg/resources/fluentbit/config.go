@@ -137,18 +137,7 @@ var fluentBitConfigTemplate = `
     {{- else }}
     Host          {{ $target.Host }}
     Port          {{ $target.Port }}
-    {{- end }}
-    {{- if $out.TLS.Enabled }}
-    tls           On
-    tls.verify    Off
-    tls.ca_file   /fluent-bit/tls/ca.crt
-    tls.crt_file  /fluent-bit/tls/tls.crt
-    tls.key_file  /fluent-bit/tls/tls.key
-    {{- if $out.TLS.SharedKey }}
-    Shared_Key    {{ $out.TLS.SharedKey }}
-    {{- else }}
-    Empty_Shared_Key true
-    {{- end }}
+    {{- template "forward-tls" $out.TLS }}
     {{- end }}
     {{- template "network" $out }}
     {{- with $out.Options }}
@@ -184,6 +173,24 @@ var fluentBitConfigTemplate = `
     {{- template "network" $out }}
 {{- end }}
 {{- end }}
+`
+
+// With an upstream file fluent-bit reads these keys from each [NODE] and ignores them on the [OUTPUT].
+var fluentbitForwardTLSTemplate = `
+    {{- define "forward-tls" }}
+    {{- if .Enabled }}
+    tls           On
+    tls.verify    Off
+    tls.ca_file   /fluent-bit/tls/ca.crt
+    tls.crt_file  /fluent-bit/tls/tls.crt
+    tls.key_file  /fluent-bit/tls/tls.key
+    {{- if .SharedKey }}
+    Shared_Key    {{ .SharedKey }}
+    {{- else }}
+    Empty_Shared_Key true
+    {{- end }}
+    {{- end }}
+    {{- end }}
 `
 
 var fluentbitNetworkTemplate = `
@@ -246,12 +253,13 @@ var fluentbitInputTemplate = `
 
 var upstreamConfigTemplate = `
 [UPSTREAM]
-    Name {{ .Config.Name }}
-{{- range $idx, $element:= .Config.Nodes}}
+    Name {{ .Upstream.Config.Name }}
+{{- range $idx, $element:= .Upstream.Config.Nodes}}
 [NODE]
     Name {{.Name}}
     Host {{.Host}}
     Port {{.Port}}
+    {{- template "forward-tls" $.TLS }}
 {{- end}}
 `
 

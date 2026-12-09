@@ -15,11 +15,20 @@
 package fluentbit
 
 import (
+	"context"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/kube-logging/logging-operator/pkg/resources/model"
 	"github.com/kube-logging/logging-operator/pkg/sdk/logging/api/v1beta1"
 	"github.com/kube-logging/logging-operator/pkg/sdk/logging/model/types"
 )
@@ -166,6 +175,115 @@ func TestNetworkDNSPreferIPFamily(t *testing.T) {
 			}
 			for _, notExpected := range testCase.notExpected {
 				assert.NotContains(t, rendered, notExpected)
+			}
+		})
+	}
+}
+
+type fixedReplicas int32
+
+func (r fixedReplicas) GetReplicaCount(context.Context) (*int32, error) {
+	return new(int32(r)), nil
+}
+
+func renderedConfigs(t *testing.T, spec v1beta1.FluentbitSpec) map[string][]byte {
+	t.Helper()
+
+	require.NoError(t, v1beta1.FluentBitDefaults(&spec))
+	logging := &v1beta1.Logging{
+		Name: "test",
+		Spec: v1beta1.LoggingSpec{ControlNamespace: "logging", FluentdSpec: &v1beta1.FluentdSpec{}},
+	}
+	scheme := runtime.NewScheme()
+	require.NoError(t, clientgoscheme.AddToScheme(scheme))
+	require.NoError(t, v1beta1.AddToScheme(scheme))
+	r := &Reconciler{
+		Logging:              logging,
+		logger:               logr.Discard(),
+		fluentbitSpec:        &spec,
+		nameProvider:         NewLegacyFluentbitNameProvider(logging),
+		loggingDataProvider:  fixedReplicas(2),
+		loggingResourcesRepo: model.NewLoggingResourceRepository(fake.NewClientBuilder().WithScheme(scheme).Build(), logr.Discard()),
+	}
+
+	object, _, err := r.configSecret()
+	require.NoError(t, err)
+	secret, ok := object.(*corev1.Secret)
+	require.True(t, ok)
+	return secret.Data
+}
+
+func TestForwardTLSIsRenderedWhereFluentBitReadsIt(t *testing.T) {
+	tlsSettings := []string{
+		"tls           On",
+		"tls.verify    Off",
+		"tls.ca_file   /fluent-bit/tls/ca.crt",
+		"tls.crt_file  /fluent-bit/tls/tls.crt",
+		"tls.key_file  /fluent-bit/tls/tls.key",
+	}
+	testCases := []struct {
+		name         string
+		spec         v1beta1.FluentbitSpec
+		onOutput     []string
+		notOnOutput  []string
+		onEveryNode  []string
+		notOnAnyNode []string
+	}{
+		{
+			name:     "a direct connection sets TLS on the output",
+			spec:     v1beta1.FluentbitSpec{TLS: &v1beta1.FluentbitTLS{Enabled: new(true), SharedKey: "s3cr3t"}},
+			onOutput: slices.Concat(tlsSettings, []string{"Shared_Key    s3cr3t"}),
+		},
+		{
+			name: "an upstream sets TLS on every node, not on the output",
+			spec: v1beta1.FluentbitSpec{
+				EnableUpstream: true,
+				TLS:            &v1beta1.FluentbitTLS{Enabled: new(true), SharedKey: "s3cr3t"},
+			},
+			notOnOutput: []string{"tls", "Shared_Key"},
+			onEveryNode: slices.Concat(tlsSettings, []string{"Shared_Key    s3cr3t"}),
+		},
+		{
+			name: "an upstream node without a shared key sends an empty one",
+			spec: v1beta1.FluentbitSpec{
+				EnableUpstream: true,
+				TLS:            &v1beta1.FluentbitTLS{Enabled: new(true)},
+			},
+			onEveryNode: slices.Concat(tlsSettings, []string{"Empty_Shared_Key true"}),
+		},
+		{
+			name:         "an upstream without TLS has plain nodes",
+			spec:         v1beta1.FluentbitSpec{EnableUpstream: true},
+			notOnOutput:  []string{"tls", "Shared_Key"},
+			notOnAnyNode: []string{"tls", "Shared_Key"},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			configs := renderedConfigs(t, testCase.spec)
+
+			_, output, found := strings.Cut(string(configs[BaseConfigName]), "[OUTPUT]")
+			require.True(t, found)
+			for _, expected := range testCase.onOutput {
+				assert.Contains(t, output, expected)
+			}
+			for _, notExpected := range testCase.notOnOutput {
+				assert.NotContains(t, output, notExpected)
+			}
+
+			if !testCase.spec.EnableUpstream {
+				return
+			}
+			nodes := strings.Split(string(configs[UpstreamConfigName]), "[NODE]")[1:]
+			require.Len(t, nodes, 2)
+			for _, node := range nodes {
+				for _, expected := range testCase.onEveryNode {
+					assert.Contains(t, node, expected)
+				}
+				for _, notExpected := range testCase.notOnAnyNode {
+					assert.NotContains(t, node, notExpected)
+				}
 			}
 		})
 	}

@@ -457,7 +457,7 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 	}
 
 	if input.FluentForwardOutput != nil && input.FluentForwardOutput.Upstream.Enabled {
-		upstreamConfig, err := generateUpstreamConfig(input.FluentForwardOutput.Upstream)
+		upstreamConfig, err := generateUpstreamConfig(*input.FluentForwardOutput)
 		if err != nil {
 			return nil, reconciler.StatePresent, errors.WrapIf(err, "failed to generate upstream config for fluentbit")
 		}
@@ -525,6 +525,10 @@ func generateConfig(input fluentBitConfig) (string, error) {
 	if err != nil {
 		return "", errors.WrapIf(err, "parsing fluentbit network nested template")
 	}
+	tmpl, err = tmpl.Parse(fluentbitForwardTLSTemplate)
+	if err != nil {
+		return "", errors.WrapIf(err, "parsing fluentbit forward tls nested template")
+	}
 	tmpl, err = tmpl.Parse(fluentbitInputTemplate)
 	if err != nil {
 		return "", errors.WrapIf(err, "parsing fluentbit input nested template")
@@ -537,8 +541,12 @@ func generateConfig(input fluentBitConfig) (string, error) {
 	return outputString, nil
 }
 
-func generateUpstreamConfig(input fluentForwardOutputUpstreamConfig) (string, error) {
+func generateUpstreamConfig(input fluentForwardOutputConfig) (string, error) {
 	tmpl, err := template.New("upstream").Parse(upstreamConfigTemplate)
+	if err != nil {
+		return "", err
+	}
+	tmpl, err = tmpl.Parse(fluentbitForwardTLSTemplate)
 	if err != nil {
 		return "", err
 	}
