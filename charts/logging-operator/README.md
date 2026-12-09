@@ -35,6 +35,7 @@ Use `createCustomResource=false` with Helm v3 to avoid trying to create CRDs fro
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | replicaCount | int | `1` |  |
+| global.registry | string | `""` | Registry to pull all images from, for example a private mirror. It replaces the registry of the operator and test receiver images, also when you set them in these values, and the operator uses it for the default images of the components it deploys (Fluentd, Fluent Bit, syslog-ng, their sidecars, and the EventTailer and HostTailer). The chart's default EventTailer image follows it too. Images set explicitly in the Logging and other resources are not changed. To pull a chart image from another registry, leave this empty, set `-default-image-registry` in `extraArgs`, and set the full image in these values. The default images come from ghcr.io, registry.k8s.io and docker.io and keep their paths under this registry, so it has to be a mirror that holds these paths, not a pull-through cache of a single upstream. The telemetry-controller subchart images are not changed, set them in its own values. Tailer webhook sidecars run in your pods, so credentials for the registry have to come from the node or the target pod. |
 | image.repository | string | `"ghcr.io/kube-logging/logging-operator"` | Name of the image repository to pull the container image from. |
 | image.tag | string | `""` | Image tag override for the default value (chart appVersion). |
 | image.digest | string | `""` | Image digest override (format: `sha256:...`). Takes precedence over `image.tag` and the chart appVersion. |
@@ -106,7 +107,7 @@ Use `createCustomResource=false` with Helm v3 to avoid trying to create CRDs fro
 | logging.clusterOutputs | list | `[]` | ClusterOutputs to deploy |
 | logging.eventTailer.enabled | bool | `false` | Enable EventTailer |
 | logging.eventTailer.name | string | `"event-tailer"` | Name of the EventTailer resource |
-| logging.eventTailer.image.repository | string | `"ghcr.io/kube-logging/eventrouter"` | Repository of the EventTailer image |
+| logging.eventTailer.image.repository | string | `"ghcr.io/kube-logging/eventrouter"` | Repository of the EventTailer image. The registry of this default follows `global.registry`, a repository you set is used as is. |
 | logging.eventTailer.image.tag | string | `"1.0.1"` | Tag of the EventTailer image |
 | logging.eventTailer.image.pullPolicy | string | `"IfNotPresent"` | Image pull policy for the EventTailer image |
 | logging.eventTailer.image.imagePullSecrets | list | `[]` | Image pull secrets for the EventTailer image |

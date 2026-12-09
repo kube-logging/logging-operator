@@ -19,12 +19,15 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
+
+	config "github.com/kube-logging/logging-operator/pkg/sdk/extensions/extensionsconfig"
 )
 
 // TestHealthProbesRespondOK exercises the same manager wiring used in main():
@@ -87,5 +90,36 @@ func TestHealthProbesRespondOK(t *testing.T) {
 	cancel()
 	if err := <-errCh; err != nil {
 		t.Errorf("manager exited with error: %v", err)
+	}
+}
+
+func TestSetDefaultImageRegistry(t *testing.T) {
+	hostTailer, eventTailer, tailerWebhook := config.HostTailer.FluentBitImage, config.EventTailer.ImageWithTag, config.TailerWebhook.FluentBitImage
+	t.Cleanup(func() {
+		config.HostTailer.FluentBitImage, config.EventTailer.ImageWithTag, config.TailerWebhook.FluentBitImage = hostTailer, eventTailer, tailerWebhook
+		_ = setDefaultImageRegistry("")
+	})
+
+	if err := setDefaultImageRegistry("https://mirror.example.com"); err == nil {
+		t.Fatal("expected an error for a registry with a scheme")
+	}
+	if config.EventTailer.ImageWithTag != eventTailer {
+		t.Fatalf("an invalid registry changed the EventTailer image to %q", config.EventTailer.ImageWithTag)
+	}
+
+	if err := setDefaultImageRegistry("mirror.example.com"); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for name, image := range map[string]string{
+		"HostTailer":    config.HostTailer.FluentBitImage,
+		"EventTailer":   config.EventTailer.ImageWithTag,
+		"TailerWebhook": config.TailerWebhook.FluentBitImage,
+	} {
+		if !strings.HasPrefix(image, "mirror.example.com/") {
+			t.Errorf("%s image %q doesn't use the registry", name, image)
+		}
+	}
+	if config.EventTailer.ImageWithTag != "mirror.example.com/kube-logging/eventrouter:"+eventTailer[strings.LastIndex(eventTailer, ":")+1:] {
+		t.Errorf("unexpected EventTailer image %q", config.EventTailer.ImageWithTag)
 	}
 }

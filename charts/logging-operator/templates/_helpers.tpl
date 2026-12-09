@@ -74,3 +74,53 @@ Formats the cluster domain as a suffix, e.g.:
 {{- printf ".%s" .Values.logging.clusterDomain -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+The registry from global.registry, without a trailing slash. Empty when global or global.registry
+isn't set, or when global.registry isn't a string (umbrella charts may use it for something else).
+Fails on values that can't be put in front of an image path, the same way the operator does.
+*/}}
+{{- define "logging-operator.registry" -}}
+{{- $registry := "" -}}
+{{- if kindIs "map" .Values.global -}}
+{{- $value := get .Values.global "registry" -}}
+{{- if kindIs "string" $value -}}
+{{- $registry = $value -}}
+{{- end -}}
+{{- end -}}
+{{- if $registry -}}
+{{- $normalized := trimSuffix "/" $registry -}}
+{{- $parts := splitList "/" $normalized -}}
+{{- $host := first $parts -}}
+{{- $hostPattern := `^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:[0-9]+)?$` -}}
+{{- if not (and (regexMatch $hostPattern $host) (or (contains "." $host) (contains ":" $host) (eq $host "localhost"))) -}}
+{{- fail (printf "global.registry %q is not valid: use a registry host with a dot or a port and an optional path, like mirror.example.com or harbor:5000/proxy, without a scheme or whitespace" $registry) -}}
+{{- end -}}
+{{- range rest $parts -}}
+{{- if not (regexMatch `^[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*$` .) -}}
+{{- fail (printf "global.registry %q is not valid: path component %q is empty or has invalid characters" $registry .) -}}
+{{- end -}}
+{{- end -}}
+{{- $normalized -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Replace the registry of an image with global.registry when it is set.
+An image without a registry, like fluent/fluent-bit, gets the registry added in front.
+Usage: include "logging-operator.image" (dict "context" $ "image" .Values.image.repository)
+*/}}
+{{- define "logging-operator.image" -}}
+{{- $registry := include "logging-operator.registry" .context -}}
+{{- $image := .image -}}
+{{- if $registry -}}
+{{- $parts := splitList "/" $image -}}
+{{- $host := first $parts -}}
+{{- if and (gt (len $parts) 1) (or (contains "." $host) (contains ":" $host) (eq $host "localhost")) -}}
+{{- $image = rest $parts | join "/" -}}
+{{- end -}}
+{{- printf "%s/%s" $registry $image -}}
+{{- else -}}
+{{- $image -}}
+{{- end -}}
+{{- end -}}
