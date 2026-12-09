@@ -245,6 +245,11 @@ func newConfigMapReloader(spec *v1beta1.FluentdSpec) *corev1.Container {
 			MountPath: "/fluentd/etc",
 		})
 	}
+	args = append(args, fmt.Sprintf("--volume-dir=%s", OutputSecretPath))
+	vm = append(vm, corev1.VolumeMount{
+		Name:      "output-secret",
+		MountPath: OutputSecretPath,
+	})
 
 	c := &corev1.Container{
 		Name:            "config-reloader",

@@ -16,6 +16,8 @@ package syslogng
 
 import (
 	"context"
+	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"github.com/cisco-open/operator-tools/pkg/reconciler"
@@ -28,6 +30,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/kube-logging/logging-operator/pkg/resources/kubetool"
 	"github.com/kube-logging/logging-operator/pkg/sdk/logging/api/v1beta1"
 )
 
@@ -129,4 +132,25 @@ func TestStatefulSetUpdateAfterExternalScaleKeepsReplicas(t *testing.T) {
 	require.NoError(t, c.Get(ctx, key, updated))
 	require.Equal(t, new(int32(4)), updated.Spec.Replicas)
 	require.Equal(t, "1", updated.Spec.Template.Annotations["rollout"])
+}
+
+func TestConfigReloaderWatchesOutputSecret(t *testing.T) {
+	c := configReloadContainer(&v1beta1.SyslogNGSpec{ConfigReloadImage: &v1beta1.BasicImageSpec{}})
+
+	var cfg struct {
+		Events struct {
+			OnFileCreate map[string][]map[string]struct{ Command string } `json:"onFileCreate"`
+		} `json:"events"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(c.Args[len(c.Args)-1]), &cfg))
+
+	onConfigChange := cfg.Events.OnFileCreate[filepath.Join(configDir, "..data")]
+	onSecretChange := cfg.Events.OnFileCreate[filepath.Join(OutputSecretPath, "..data")]
+	require.Len(t, onSecretChange, 2)
+	require.Equal(t, onConfigChange[1]["exec"].Command, onSecretChange[1]["exec"].Command,
+		"an output secret change must run the same reload command as a config change")
+
+	mount := kubetool.FindVolumeMountByName(c.VolumeMounts, outputSecretName)
+	require.NotNil(t, mount)
+	require.Equal(t, OutputSecretPath, mount.MountPath)
 }
