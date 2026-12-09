@@ -172,6 +172,17 @@ type FluentbitTLS struct {
 	Enabled    *bool  `json:"enabled"`
 	SecretName string `json:"secretName,omitempty"`
 	SharedKey  string `json:"sharedKey,omitempty"`
+	// Verify the aggregator's server certificate against `ca.crt` from the secret (`tls.verify`).
+	// The aggregator always requires a client certificate signed by the CA in its own secret,
+	// so turning this on makes both sides authenticate each other (mTLS). Defaults to false.
+	Verify *bool `json:"verify,omitempty"`
+	// Also check that the aggregator's server certificate is issued for the host Fluent Bit
+	// connects to (`tls.verify_hostname`). Requires `verify`. The name checked is `vhost` if set,
+	// otherwise the aggregator service, e.g. `<logging>-fluentd.<controlNamespace>.svc.cluster.local`,
+	// so the server certificate needs that name as a SAN. Defaults to false.
+	VerifyHostname *bool `json:"verifyHostname,omitempty"`
+	// Hostname sent to the aggregator as TLS SNI and checked by `verifyHostname` (`tls.vhost`).
+	VHost string `json:"vhost,omitempty"`
 }
 
 // +kubebuilder:object:generate=true

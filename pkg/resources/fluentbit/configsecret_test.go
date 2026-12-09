@@ -118,6 +118,98 @@ func TestBufferStorageServiceSection(t *testing.T) {
 	}
 }
 
+func TestForwardOutputTLS(t *testing.T) {
+	testCases := []struct {
+		name        string
+		host        string
+		tls         fluentForwardOutputTLSConfig
+		expected    []string
+		notExpected []string
+	}{
+		{
+			name:        "tls disabled renders no tls settings",
+			tls:         fluentForwardOutputTLSConfig{},
+			notExpected: []string{"tls ", "tls.verify", "tls.vhost", "Shared_Key"},
+		},
+		{
+			name: "server verification is off by default",
+			tls:  fluentForwardOutputTLSConfig{Enabled: true},
+			expected: []string{
+				"tls           On",
+				"tls.verify    Off",
+				"tls.ca_file   /fluent-bit/tls/ca.crt",
+				"tls.crt_file  /fluent-bit/tls/tls.crt",
+				"tls.key_file  /fluent-bit/tls/tls.key",
+				"Empty_Shared_Key true",
+			},
+			notExpected: []string{"tls.vhost"},
+		},
+		{
+			name: "mutual tls verifies the server certificate",
+			tls:  fluentForwardOutputTLSConfig{Enabled: true, Verify: true, SharedKey: "s3cr3t"},
+			expected: []string{
+				"tls.verify    On",
+				"tls.crt_file  /fluent-bit/tls/tls.crt",
+				"Shared_Key    s3cr3t",
+			},
+			notExpected: []string{"tls.vhost", "Empty_Shared_Key"},
+		},
+		{
+			name: "vhost is sent as SNI",
+			tls:  fluentForwardOutputTLSConfig{Enabled: true, Verify: true, VHost: "fluentd.example.com"},
+			expected: []string{
+				"tls.verify    On",
+				"tls.vhost     fluentd.example.com",
+			},
+			notExpected: []string{"tls.verify_hostname"},
+		},
+		{
+			// Fluent Bit checks the target host, minus any trailing dot, when tls.vhost is unset.
+			name: "hostname verification without vhost leaves the name to fluent bit",
+			host: "mtls-fluentd.logging.svc.cluster.local.",
+			tls:  fluentForwardOutputTLSConfig{Enabled: true, Verify: true, VerifyHostname: true},
+			expected: []string{
+				"tls.verify    On",
+				"tls.verify_hostname On",
+			},
+			notExpected: []string{"tls.vhost"},
+		},
+		{
+			name: "hostname verification checks an explicit vhost",
+			host: "mtls-fluentd.logging.svc.cluster.local.",
+			tls:  fluentForwardOutputTLSConfig{Enabled: true, Verify: true, VerifyHostname: true, VHost: "fluentd.example.com"},
+			expected: []string{
+				"tls.verify_hostname On",
+				"tls.vhost     fluentd.example.com",
+			},
+			notExpected: []string{"tls.vhost     mtls-fluentd"},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			host := testCase.host
+			if host == "" {
+				host = "fluentd.logging.svc"
+			}
+			rendered, err := generateConfig(fluentBitConfig{
+				FluentForwardOutput: &fluentForwardOutputConfig{
+					Targets: []forwardTargetConfig{{Match: "*", Host: host, Port: 24240}},
+					TLS:     testCase.tls,
+				},
+			})
+			require.NoError(t, err)
+
+			for _, expected := range testCase.expected {
+				assert.Contains(t, rendered, expected)
+			}
+			for _, notExpected := range testCase.notExpected {
+				assert.NotContains(t, rendered, notExpected)
+			}
+		})
+	}
+}
+
 // The CRD field is DB_Sync, which fluent-bit ignores. Renaming the field would drop the setting for
 // anyone already using it, so the rendered key is corrected instead.
 func TestInputTailRendersTheDBSyncKeyFluentBitUnderstands(t *testing.T) {
@@ -281,6 +373,20 @@ func TestForwardSettingsAreRenderedWhereFluentBitReadsThem(t *testing.T) {
 				TLS:            &v1beta1.FluentbitTLS{Enabled: new(true)},
 			},
 			onEveryNode: slices.Concat(tlsSettings, []string{"Empty_Shared_Key true"}),
+		},
+		{
+			name: "an upstream verifies the server certificate of every node",
+			spec: v1beta1.FluentbitSpec{
+				EnableUpstream: true,
+				TLS: &v1beta1.FluentbitTLS{
+					Enabled:        new(true),
+					Verify:         new(true),
+					VerifyHostname: new(true),
+					VHost:          "fluentd.example.com",
+				},
+			},
+			notOnOutput: []string{"tls"},
+			onEveryNode: []string{"tls.verify    On", "tls.verify_hostname On", "tls.vhost     fluentd.example.com"},
 		},
 		{
 			name:         "an upstream without TLS has plain nodes",

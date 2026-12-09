@@ -139,8 +139,11 @@ type forwardTargetConfig struct {
 }
 
 type fluentForwardOutputTLSConfig struct {
-	Enabled   bool
-	SharedKey string
+	Enabled        bool
+	SharedKey      string
+	Verify         bool
+	VerifyHostname bool
+	VHost          string
 }
 
 type fluentForwardOutputUpstreamConfig struct {
@@ -518,10 +521,17 @@ func toFluentdFilterGrep(filterGrep *v1beta1.FilterGrep) (*FluentdFilterGrep, er
 }
 
 func (r *Reconciler) newForwardOutput() (*fluentForwardOutputConfig, error) {
+	tls := r.fluentbitSpec.TLS
+	if utils.DerefOrZero(tls.VerifyHostname) && !utils.DerefOrZero(tls.Verify) {
+		return nil, errors.New("fluentbit tls.verifyHostname requires tls.verify: without it the server certificate is not checked at all")
+	}
 	output := &fluentForwardOutputConfig{
 		TLS: fluentForwardOutputTLSConfig{
-			Enabled:   *r.fluentbitSpec.TLS.Enabled,
-			SharedKey: r.fluentbitSpec.TLS.SharedKey,
+			Enabled:        *tls.Enabled,
+			SharedKey:      tls.SharedKey,
+			Verify:         utils.DerefOrZero(tls.Verify),
+			VerifyHostname: utils.DerefOrZero(tls.VerifyHostname),
+			VHost:          tls.VHost,
 		},
 	}
 	if r.fluentbitSpec.ForwardOptions != nil {

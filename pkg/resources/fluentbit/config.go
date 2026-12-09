@@ -178,7 +178,13 @@ var fluentbitForwardTLSTemplate = `
     {{- define "forward-tls" }}
     {{- if .Enabled }}
     tls           On
-    tls.verify    Off
+    tls.verify    {{ if .Verify }}On{{ else }}Off{{ end }}
+    {{- if .VerifyHostname }}
+    tls.verify_hostname On
+    {{- end }}
+    {{- with .VHost }}
+    tls.vhost     {{ . }}
+    {{- end }}
     tls.ca_file   /fluent-bit/tls/ca.crt
     tls.crt_file  /fluent-bit/tls/tls.crt
     tls.key_file  /fluent-bit/tls/tls.key
