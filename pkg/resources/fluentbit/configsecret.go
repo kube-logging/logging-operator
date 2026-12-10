@@ -18,6 +18,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"text/template"
 
 	"emperror.dev/errors"
@@ -105,11 +107,35 @@ type fluentForwardOutputConfig struct {
 	Upstream   fluentForwardOutputUpstreamConfig
 }
 
+// With an upstream file fluent-bit reads these keys from each [NODE] and ignores them on the [OUTPUT].
+var forwardOptionsReadPerNode = []string{
+	"Require_ack_response",
+	"Retain_Metadata_In_Forward_Mode",
+	"Send_options",
+	"Tag",
+	"Time_as_Integer",
+}
+
+func (c fluentForwardOutputConfig) OutputOptions(target forwardTargetConfig) map[string]string {
+	options := maps.Clone(c.Options)
+	if target.Upstream {
+		maps.DeleteFunc(options, func(key, _ string) bool { return slices.Contains(forwardOptionsReadPerNode, key) })
+	}
+	return options
+}
+
+func (c fluentForwardOutputConfig) NodeOptions() map[string]string {
+	options := maps.Clone(c.Options)
+	maps.DeleteFunc(options, func(key, _ string) bool { return !slices.Contains(forwardOptionsReadPerNode, key) })
+	return options
+}
+
 type forwardTargetConfig struct {
 	NamespaceRegex string
 	Match          string
 	Host           string
 	Port           int32
+	Upstream       bool
 }
 
 type fluentForwardOutputTLSConfig struct {
@@ -293,14 +319,13 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 			fluentbitTargetPort = r.fluentbitSpec.TargetPort
 		}
 
-		input.FluentForwardOutput = &fluentForwardOutputConfig{
-			TargetHost: fluentbitTargetHost,
-			TargetPort: fluentbitTargetPort,
-			TLS: fluentForwardOutputTLSConfig{
-				Enabled:   *r.fluentbitSpec.TLS.Enabled,
-				SharedKey: r.fluentbitSpec.TLS.SharedKey,
-			},
+		forwardOutput, err := r.newForwardOutput()
+		if err != nil {
+			return nil, reconciler.StatePresent, err
 		}
+		forwardOutput.TargetHost = fluentbitTargetHost
+		forwardOutput.TargetPort = fluentbitTargetPort
+		input.FluentForwardOutput = forwardOutput
 	}
 
 	mapper := types.NewStructToStringMapper(nil)
@@ -369,14 +394,6 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 		if r.fluentbitSpec.TargetPort != 0 {
 			input.FluentForwardOutput.TargetPort = r.fluentbitSpec.TargetPort
 		}
-
-		if r.fluentbitSpec.ForwardOptions != nil {
-			forwardOptions, err := mapper.StringsMap(r.fluentbitSpec.ForwardOptions)
-			if err != nil {
-				return nil, reconciler.StatePresent, errors.WrapIf(err, "failed to map forwardOptions for fluentbit")
-			}
-			input.FluentForwardOutput.Options = forwardOptions
-		}
 		r.applyNetworkSettings(input)
 
 		aggregatorReplicas, err := r.loggingDataProvider.GetReplicaCount(context.TODO())
@@ -426,9 +443,10 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 		// compatibility with existing configuration
 		if input.FluentForwardOutput != nil {
 			input.FluentForwardOutput.Targets = append(input.FluentForwardOutput.Targets, forwardTargetConfig{
-				Match: "*",
-				Host:  input.FluentForwardOutput.TargetHost,
-				Port:  input.FluentForwardOutput.TargetPort,
+				Match:    "*",
+				Host:     input.FluentForwardOutput.TargetHost,
+				Port:     input.FluentForwardOutput.TargetPort,
+				Upstream: input.FluentForwardOutput.Upstream.Enabled,
 			})
 		} else if input.SyslogNGOutput != nil {
 			input.SyslogNGOutput.Targets = append(input.SyslogNGOutput.Targets, forwardTargetConfig{
@@ -497,6 +515,23 @@ func toFluentdFilterGrep(filterGrep *v1beta1.FilterGrep) (*FluentdFilterGrep, er
 	}
 
 	return fluentdFilterGrep, nil
+}
+
+func (r *Reconciler) newForwardOutput() (*fluentForwardOutputConfig, error) {
+	output := &fluentForwardOutputConfig{
+		TLS: fluentForwardOutputTLSConfig{
+			Enabled:   *r.fluentbitSpec.TLS.Enabled,
+			SharedKey: r.fluentbitSpec.TLS.SharedKey,
+		},
+	}
+	if r.fluentbitSpec.ForwardOptions != nil {
+		options, err := types.NewStructToStringMapper(nil).StringsMap(r.fluentbitSpec.ForwardOptions)
+		if err != nil {
+			return nil, errors.WrapIf(err, "failed to map forwardOptions for fluentbit")
+		}
+		output.Options = options
+	}
+	return output, nil
 }
 
 func (r *Reconciler) applyNetworkSettings(input fluentBitConfig) {

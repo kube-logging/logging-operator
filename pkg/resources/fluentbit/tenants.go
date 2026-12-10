@@ -100,12 +100,18 @@ func (r *Reconciler) configureOutputsForTenants(ctx context.Context, tenants []v
 		_, fluentdSpec := loggingResources.GetFluentd()
 		if fluentdSpec != nil {
 			if input.FluentForwardOutput == nil {
-				input.FluentForwardOutput = &fluentForwardOutputConfig{}
+				forwardOutput, err := r.newForwardOutput()
+				if err != nil {
+					return err
+				}
+				input.FluentForwardOutput = forwardOutput
 			}
 			input.FluentForwardOutput.Targets = append(input.FluentForwardOutput.Targets, forwardTargetConfig{
 				Match: match,
 				Host:  aggregatorEndpoint(logging, fluentd.ServiceName),
 				Port:  fluentd.ServicePort,
+				// The upstream file lists the Fluentd pods of the source Logging only.
+				Upstream: input.FluentForwardOutput.Upstream.Enabled && t.Name == r.Logging.Name,
 			})
 		} else if _, syslogNGSPec := loggingResources.GetSyslogNGSpec(); syslogNGSPec != nil {
 			if input.SyslogNGOutput == nil {

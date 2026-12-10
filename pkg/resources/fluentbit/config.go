@@ -132,7 +132,7 @@ var fluentBitConfigTemplate = `
 [OUTPUT]
     Name          forward
     Match         {{ $target.Match }}
-    {{- if $out.Upstream.Enabled }}
+    {{- if $target.Upstream }}
     Upstream      {{ $out.Upstream.Config.Path }}
     {{- else }}
     Host          {{ $target.Host }}
@@ -140,11 +140,9 @@ var fluentBitConfigTemplate = `
     {{- template "forward-tls" $out.TLS }}
     {{- end }}
     {{- template "network" $out }}
-    {{- with $out.Options }}
-    {{- range $key, $value := . }}
+    {{- range $key, $value := $out.OutputOptions $target }}
     {{- if $value }}
     {{ $key }}  {{$value}}
-    {{- end }}
     {{- end }}
     {{- end }}
 {{- end }}
@@ -260,6 +258,11 @@ var upstreamConfigTemplate = `
     Host {{.Host}}
     Port {{.Port}}
     {{- template "forward-tls" $.TLS }}
+    {{- range $key, $value := $.NodeOptions }}
+    {{- if $value }}
+    {{ $key }}  {{$value}}
+    {{- end }}
+    {{- end }}
 {{- end}}
 `
 
