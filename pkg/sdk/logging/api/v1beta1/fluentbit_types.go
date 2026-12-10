@@ -177,9 +177,11 @@ type FluentbitTLS struct {
 	// so turning this on makes both sides authenticate each other (mTLS). Defaults to false.
 	Verify *bool `json:"verify,omitempty"`
 	// Also check that the aggregator's server certificate is issued for the host Fluent Bit
-	// connects to (`tls.verify_hostname`). Requires `verify`. The name checked is `vhost` if set,
-	// otherwise the aggregator service, e.g. `<logging>-fluentd.<controlNamespace>.svc.cluster.local`,
-	// so the server certificate needs that name as a SAN. Defaults to false.
+	// connects to (`tls.verify_hostname`). Requires `verify`. The name checked is `vhost` if set.
+	// Otherwise it is the aggregator service, e.g. `<logging>-fluentd.<controlNamespace>.svc.cluster.local`.
+	// With `enableUpstream` it is each aggregator pod instead, e.g.
+	// `<logging>-fluentd-0.<logging>-fluentd-headless.<controlNamespace>.svc.cluster.local`.
+	// The server certificate needs that name as a SAN. Defaults to false.
 	VerifyHostname *bool `json:"verifyHostname,omitempty"`
 	// Hostname sent to the aggregator as TLS SNI and checked by `verifyHostname` (`tls.vhost`).
 	VHost string `json:"vhost,omitempty"`
