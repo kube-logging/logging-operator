@@ -18,6 +18,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"text/template"
 
 	"emperror.dev/errors"
@@ -103,6 +105,29 @@ type fluentForwardOutputConfig struct {
 	TargetPort int32
 	TLS        fluentForwardOutputTLSConfig
 	Upstream   fluentForwardOutputUpstreamConfig
+}
+
+// With an upstream file fluent-bit reads these keys from each [NODE] and ignores them on the [OUTPUT].
+var forwardOptionsReadPerNode = []string{
+	"Require_ack_response",
+	"Retain_Metadata_In_Forward_Mode",
+	"Send_options",
+	"Tag",
+	"Time_as_Integer",
+}
+
+func (c fluentForwardOutputConfig) OutputOptions(target forwardTargetConfig) map[string]string {
+	options := maps.Clone(c.Options)
+	if target.Upstream {
+		maps.DeleteFunc(options, func(key, _ string) bool { return slices.Contains(forwardOptionsReadPerNode, key) })
+	}
+	return options
+}
+
+func (c fluentForwardOutputConfig) NodeOptions() map[string]string {
+	options := maps.Clone(c.Options)
+	maps.DeleteFunc(options, func(key, _ string) bool { return !slices.Contains(forwardOptionsReadPerNode, key) })
+	return options
 }
 
 type forwardTargetConfig struct {

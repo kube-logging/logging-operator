@@ -222,13 +222,35 @@ func renderedConfigsFor(t *testing.T, spec v1beta1.FluentbitSpec, source *v1beta
 	return secret.Data
 }
 
-func TestForwardTLSIsRenderedWhereFluentBitReadsIt(t *testing.T) {
+func TestForwardSettingsAreRenderedWhereFluentBitReadsThem(t *testing.T) {
 	tlsSettings := []string{
 		"tls           On",
 		"tls.verify    Off",
 		"tls.ca_file   /fluent-bit/tls/ca.crt",
 		"tls.crt_file  /fluent-bit/tls/tls.crt",
 		"tls.key_file  /fluent-bit/tls/tls.key",
+	}
+	forwardOptions := func() *v1beta1.ForwardOptions {
+		return &v1beta1.ForwardOptions{
+			TimeAsInteger:         true,
+			SendOptions:           true,
+			RequireAckResponse:    true,
+			Tag:                   "custom",
+			Workers:               new(4),
+			StorageTotalLimitSize: "1G",
+		}
+	}
+	readPerNode := []string{
+		"Time_as_Integer  true",
+		"Send_options  true",
+		"Require_ack_response  true",
+		"Tag  custom",
+		"Retain_Metadata_In_Forward_Mode  false",
+	}
+	readPerOutput := []string{
+		"Retry_Limit  False",
+		"Workers  4",
+		"storage.total_limit_size  1G",
 	}
 	testCases := []struct {
 		name         string
@@ -265,6 +287,19 @@ func TestForwardTLSIsRenderedWhereFluentBitReadsIt(t *testing.T) {
 			spec:         v1beta1.FluentbitSpec{EnableUpstream: true},
 			notOnOutput:  []string{"tls", "Shared_Key"},
 			notOnAnyNode: []string{"tls", "Shared_Key"},
+		},
+		{
+			name:     "a direct connection sets every forward option on the output",
+			spec:     v1beta1.FluentbitSpec{ForwardOptions: forwardOptions()},
+			onOutput: slices.Concat(readPerNode, readPerOutput),
+		},
+		{
+			name:         "an upstream sets on every node the forward options that fluent-bit reads per node",
+			spec:         v1beta1.FluentbitSpec{EnableUpstream: true, ForwardOptions: forwardOptions()},
+			onOutput:     readPerOutput,
+			notOnOutput:  readPerNode,
+			onEveryNode:  readPerNode,
+			notOnAnyNode: readPerOutput,
 		},
 	}
 
@@ -348,12 +383,19 @@ func TestTenantOutputs(t *testing.T) {
 			notOnOutput: []string{"Upstream"},
 		},
 		{
-			name:        "a tenant is reached at its own aggregator, not through the upstream of the source",
-			source:      logging("ops", &v1beta1.FluentdSpec{}),
-			spec:        v1beta1.FluentbitSpec{EnableUpstream: true, TLS: tls},
-			tenants:     []string{"ops", "team-a"},
-			tenant:      "team-a",
-			onOutput:    slices.Concat(tlsSettings, []string{"Host          team-a-fluentd.team-a.svc"}),
+			name:   "a tenant is reached at its own aggregator, not through the upstream of the source",
+			source: logging("ops", &v1beta1.FluentdSpec{}),
+			spec: v1beta1.FluentbitSpec{
+				EnableUpstream: true,
+				TLS:            tls,
+				ForwardOptions: &v1beta1.ForwardOptions{RequireAckResponse: true},
+			},
+			tenants: []string{"ops", "team-a"},
+			tenant:  "team-a",
+			onOutput: slices.Concat(tlsSettings, []string{
+				"Host          team-a-fluentd.team-a.svc",
+				"Require_ack_response  true",
+			}),
 			notOnOutput: []string{"Upstream"},
 		},
 	}
