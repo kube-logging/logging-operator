@@ -100,7 +100,11 @@ func (r *Reconciler) configureOutputsForTenants(ctx context.Context, tenants []v
 		_, fluentdSpec := loggingResources.GetFluentd()
 		if fluentdSpec != nil {
 			if input.FluentForwardOutput == nil {
-				input.FluentForwardOutput = &fluentForwardOutputConfig{}
+				forwardOutput, err := r.newForwardOutput()
+				if err != nil {
+					return err
+				}
+				input.FluentForwardOutput = forwardOutput
 			}
 			input.FluentForwardOutput.Targets = append(input.FluentForwardOutput.Targets, forwardTargetConfig{
 				Match: match,

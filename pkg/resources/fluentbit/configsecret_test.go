@@ -398,6 +398,17 @@ func TestTenantOutputs(t *testing.T) {
 			}),
 			notOnOutput: []string{"Upstream"},
 		},
+		{
+			name:    "a source without an aggregator sends to a tenant with its TLS and forward options",
+			source:  logging("ops", nil),
+			spec:    v1beta1.FluentbitSpec{TLS: tls},
+			tenants: []string{"team-a"},
+			tenant:  "team-a",
+			onOutput: slices.Concat(tlsSettings, []string{
+				"Retry_Limit  False",
+				"Retain_Metadata_In_Forward_Mode  false",
+			}),
+		},
 	}
 
 	for _, testCase := range testCases {

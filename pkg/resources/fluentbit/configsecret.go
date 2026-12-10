@@ -319,14 +319,13 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 			fluentbitTargetPort = r.fluentbitSpec.TargetPort
 		}
 
-		input.FluentForwardOutput = &fluentForwardOutputConfig{
-			TargetHost: fluentbitTargetHost,
-			TargetPort: fluentbitTargetPort,
-			TLS: fluentForwardOutputTLSConfig{
-				Enabled:   *r.fluentbitSpec.TLS.Enabled,
-				SharedKey: r.fluentbitSpec.TLS.SharedKey,
-			},
+		forwardOutput, err := r.newForwardOutput()
+		if err != nil {
+			return nil, reconciler.StatePresent, err
 		}
+		forwardOutput.TargetHost = fluentbitTargetHost
+		forwardOutput.TargetPort = fluentbitTargetPort
+		input.FluentForwardOutput = forwardOutput
 	}
 
 	mapper := types.NewStructToStringMapper(nil)
@@ -394,14 +393,6 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 		}
 		if r.fluentbitSpec.TargetPort != 0 {
 			input.FluentForwardOutput.TargetPort = r.fluentbitSpec.TargetPort
-		}
-
-		if r.fluentbitSpec.ForwardOptions != nil {
-			forwardOptions, err := mapper.StringsMap(r.fluentbitSpec.ForwardOptions)
-			if err != nil {
-				return nil, reconciler.StatePresent, errors.WrapIf(err, "failed to map forwardOptions for fluentbit")
-			}
-			input.FluentForwardOutput.Options = forwardOptions
 		}
 		r.applyNetworkSettings(input)
 
@@ -524,6 +515,23 @@ func toFluentdFilterGrep(filterGrep *v1beta1.FilterGrep) (*FluentdFilterGrep, er
 	}
 
 	return fluentdFilterGrep, nil
+}
+
+func (r *Reconciler) newForwardOutput() (*fluentForwardOutputConfig, error) {
+	output := &fluentForwardOutputConfig{
+		TLS: fluentForwardOutputTLSConfig{
+			Enabled:   *r.fluentbitSpec.TLS.Enabled,
+			SharedKey: r.fluentbitSpec.TLS.SharedKey,
+		},
+	}
+	if r.fluentbitSpec.ForwardOptions != nil {
+		options, err := types.NewStructToStringMapper(nil).StringsMap(r.fluentbitSpec.ForwardOptions)
+		if err != nil {
+			return nil, errors.WrapIf(err, "failed to map forwardOptions for fluentbit")
+		}
+		output.Options = options
+	}
+	return output, nil
 }
 
 func (r *Reconciler) applyNetworkSettings(input fluentBitConfig) {
