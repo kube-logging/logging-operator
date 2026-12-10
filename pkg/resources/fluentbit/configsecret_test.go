@@ -317,6 +317,16 @@ func renderedConfigs(t *testing.T, spec v1beta1.FluentbitSpec) map[string][]byte
 func renderedConfigsFor(t *testing.T, spec v1beta1.FluentbitSpec, source *v1beta1.Logging, cluster ...client.Object) map[string][]byte {
 	t.Helper()
 
+	object, err := configSecretFor(t, spec, source, cluster...)
+	require.NoError(t, err)
+	secret, ok := object.(*corev1.Secret)
+	require.True(t, ok)
+	return secret.Data
+}
+
+func configSecretFor(t *testing.T, spec v1beta1.FluentbitSpec, source *v1beta1.Logging, cluster ...client.Object) (runtime.Object, error) {
+	t.Helper()
+
 	require.NoError(t, v1beta1.FluentBitDefaults(&spec))
 	scheme := runtime.NewScheme()
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
@@ -333,10 +343,18 @@ func renderedConfigsFor(t *testing.T, spec v1beta1.FluentbitSpec, source *v1beta
 	}
 
 	object, _, err := r.configSecret()
-	require.NoError(t, err)
-	secret, ok := object.(*corev1.Secret)
-	require.True(t, ok)
-	return secret.Data
+	return object, err
+}
+
+// TestValidateForwardTLS covers the rule itself; this checks that rendering the config enforces it.
+func TestConfigSecretRejectsVerifyHostnameWithoutVerify(t *testing.T) {
+	_, err := configSecretFor(t,
+		v1beta1.FluentbitSpec{TLS: &v1beta1.FluentbitTLS{Enabled: new(true), VerifyHostname: new(true)}},
+		&v1beta1.Logging{
+			Name: "test",
+			Spec: v1beta1.LoggingSpec{ControlNamespace: "logging", FluentdSpec: &v1beta1.FluentdSpec{}},
+		})
+	assert.ErrorContains(t, err, "tls.verifyHostname requires tls.verify")
 }
 
 func TestForwardSettingsAreRenderedWhereFluentBitReadsThem(t *testing.T) {
