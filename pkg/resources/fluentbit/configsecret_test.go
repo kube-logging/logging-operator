@@ -210,6 +210,31 @@ func TestForwardOutputTLS(t *testing.T) {
 	}
 }
 
+func TestValidateForwardTLS(t *testing.T) {
+	testCases := []struct {
+		name    string
+		tls     v1beta1.FluentbitTLS
+		wantErr bool
+	}{
+		{name: "nothing set", tls: v1beta1.FluentbitTLS{}},
+		{name: "verify only", tls: v1beta1.FluentbitTLS{Verify: new(true)}},
+		{name: "verify and hostname", tls: v1beta1.FluentbitTLS{Verify: new(true), VerifyHostname: new(true)}},
+		{name: "hostname without verify", tls: v1beta1.FluentbitTLS{VerifyHostname: new(true)}, wantErr: true},
+		{name: "hostname with verify off", tls: v1beta1.FluentbitTLS{Verify: new(false), VerifyHostname: new(true)}, wantErr: true},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			err := validateForwardTLS(&testCase.tls)
+			if testCase.wantErr {
+				assert.ErrorContains(t, err, "tls.verifyHostname requires tls.verify")
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
 // The CRD field is DB_Sync, which fluent-bit ignores. Renaming the field would drop the setting for
 // anyone already using it, so the rendered key is corrected instead.
 func TestInputTailRendersTheDBSyncKeyFluentBitUnderstands(t *testing.T) {
