@@ -110,6 +110,7 @@ type forwardTargetConfig struct {
 	Match          string
 	Host           string
 	Port           int32
+	Upstream       bool
 }
 
 type fluentForwardOutputTLSConfig struct {
@@ -426,9 +427,10 @@ func (r *Reconciler) configSecret() (runtime.Object, reconciler.DesiredState, er
 		// compatibility with existing configuration
 		if input.FluentForwardOutput != nil {
 			input.FluentForwardOutput.Targets = append(input.FluentForwardOutput.Targets, forwardTargetConfig{
-				Match: "*",
-				Host:  input.FluentForwardOutput.TargetHost,
-				Port:  input.FluentForwardOutput.TargetPort,
+				Match:    "*",
+				Host:     input.FluentForwardOutput.TargetHost,
+				Port:     input.FluentForwardOutput.TargetPort,
+				Upstream: input.FluentForwardOutput.Upstream.Enabled,
 			})
 		} else if input.SyslogNGOutput != nil {
 			input.SyslogNGOutput.Targets = append(input.SyslogNGOutput.Targets, forwardTargetConfig{

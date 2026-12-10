@@ -132,7 +132,7 @@ var fluentBitConfigTemplate = `
 [OUTPUT]
     Name          forward
     Match         {{ $target.Match }}
-    {{- if $out.Upstream.Enabled }}
+    {{- if $target.Upstream }}
     Upstream      {{ $out.Upstream.Config.Path }}
     {{- else }}
     Host          {{ $target.Host }}

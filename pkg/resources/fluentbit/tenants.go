@@ -106,6 +106,8 @@ func (r *Reconciler) configureOutputsForTenants(ctx context.Context, tenants []v
 				Match: match,
 				Host:  aggregatorEndpoint(logging, fluentd.ServiceName),
 				Port:  fluentd.ServicePort,
+				// The upstream file lists the Fluentd pods of the source Logging only.
+				Upstream: input.FluentForwardOutput.Upstream.Enabled && t.Name == r.Logging.Name,
 			})
 		} else if _, syslogNGSPec := loggingResources.GetSyslogNGSpec(); syslogNGSPec != nil {
 			if input.SyslogNGOutput == nil {

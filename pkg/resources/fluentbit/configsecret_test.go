@@ -20,12 +20,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cisco-open/operator-tools/pkg/reconciler"
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/kube-logging/logging-operator/pkg/resources/model"
@@ -189,21 +191,28 @@ func (r fixedReplicas) GetReplicaCount(context.Context) (*int32, error) {
 func renderedConfigs(t *testing.T, spec v1beta1.FluentbitSpec) map[string][]byte {
 	t.Helper()
 
-	require.NoError(t, v1beta1.FluentBitDefaults(&spec))
-	logging := &v1beta1.Logging{
+	return renderedConfigsFor(t, spec, &v1beta1.Logging{
 		Name: "test",
 		Spec: v1beta1.LoggingSpec{ControlNamespace: "logging", FluentdSpec: &v1beta1.FluentdSpec{}},
-	}
+	})
+}
+
+func renderedConfigsFor(t *testing.T, spec v1beta1.FluentbitSpec, source *v1beta1.Logging, cluster ...client.Object) map[string][]byte {
+	t.Helper()
+
+	require.NoError(t, v1beta1.FluentBitDefaults(&spec))
 	scheme := runtime.NewScheme()
 	require.NoError(t, clientgoscheme.AddToScheme(scheme))
 	require.NoError(t, v1beta1.AddToScheme(scheme))
+	k8s := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cluster...).Build()
 	r := &Reconciler{
-		Logging:              logging,
+		Logging:              source,
 		logger:               logr.Discard(),
 		fluentbitSpec:        &spec,
-		nameProvider:         NewLegacyFluentbitNameProvider(logging),
+		nameProvider:         NewLegacyFluentbitNameProvider(source),
 		loggingDataProvider:  fixedReplicas(2),
-		loggingResourcesRepo: model.NewLoggingResourceRepository(fake.NewClientBuilder().WithScheme(scheme).Build(), logr.Discard()),
+		loggingResourcesRepo: model.NewLoggingResourceRepository(k8s, logr.Discard()),
+		resourceReconciler:   reconciler.NewGenericReconciler(k8s, logr.Discard(), reconciler.ReconcilerOpts{}),
 	}
 
 	object, _, err := r.configSecret()
@@ -284,6 +293,87 @@ func TestForwardTLSIsRenderedWhereFluentBitReadsIt(t *testing.T) {
 				for _, notExpected := range testCase.notOnAnyNode {
 					assert.NotContains(t, node, notExpected)
 				}
+			}
+		})
+	}
+}
+
+func outputFor(t *testing.T, configs map[string][]byte, tenant string) string {
+	t.Helper()
+
+	match := "kubernetes." + hashFromTenantName(tenant) + ".*"
+	for _, output := range strings.Split(string(configs[BaseConfigName]), "[OUTPUT]")[1:] {
+		if strings.Contains(output, match) {
+			return output
+		}
+	}
+	require.Failf(t, "missing output", "no output matches tenant %s", tenant)
+	return ""
+}
+
+func TestTenantOutputs(t *testing.T) {
+	logging := func(name string, fluentd *v1beta1.FluentdSpec) *v1beta1.Logging {
+		return &v1beta1.Logging{
+			Name: name,
+			Spec: v1beta1.LoggingSpec{LoggingRef: name + "-ref", ControlNamespace: name, FluentdSpec: fluentd},
+		}
+	}
+	tls := &v1beta1.FluentbitTLS{Enabled: new(true), SharedKey: "s3cr3t"}
+	tlsSettings := []string{"tls           On", "Shared_Key    s3cr3t"}
+	testCases := []struct {
+		name        string
+		source      *v1beta1.Logging
+		spec        v1beta1.FluentbitSpec
+		tenants     []string
+		tenant      string
+		onOutput    []string
+		notOnOutput []string
+	}{
+		{
+			name:        "the source reaches its own aggregator through its upstream",
+			source:      logging("ops", &v1beta1.FluentdSpec{}),
+			spec:        v1beta1.FluentbitSpec{EnableUpstream: true, TLS: tls},
+			tenants:     []string{"ops", "team-a"},
+			tenant:      "ops",
+			onOutput:    []string{"Upstream      /fluent-bit/etc-operator/upstream.conf"},
+			notOnOutput: []string{"Host", "tls"},
+		},
+		{
+			name:        "without an upstream the source reaches its own aggregator at its service",
+			source:      logging("ops", &v1beta1.FluentdSpec{}),
+			spec:        v1beta1.FluentbitSpec{TLS: tls},
+			tenants:     []string{"ops", "team-a"},
+			tenant:      "ops",
+			onOutput:    slices.Concat(tlsSettings, []string{"Host          ops-fluentd.ops.svc"}),
+			notOnOutput: []string{"Upstream"},
+		},
+		{
+			name:        "a tenant is reached at its own aggregator, not through the upstream of the source",
+			source:      logging("ops", &v1beta1.FluentdSpec{}),
+			spec:        v1beta1.FluentbitSpec{EnableUpstream: true, TLS: tls},
+			tenants:     []string{"ops", "team-a"},
+			tenant:      "team-a",
+			onOutput:    slices.Concat(tlsSettings, []string{"Host          team-a-fluentd.team-a.svc"}),
+			notOnOutput: []string{"Upstream"},
+		},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			route := &v1beta1.LoggingRoute{Name: "tenants", Spec: v1beta1.LoggingRouteSpec{Source: testCase.source.Spec.LoggingRef}}
+			for _, tenant := range testCase.tenants {
+				route.Status.Tenants = append(route.Status.Tenants, v1beta1.Tenant{Name: tenant})
+			}
+
+			configs := renderedConfigsFor(t, testCase.spec, testCase.source,
+				testCase.source, logging("team-a", &v1beta1.FluentdSpec{}), route)
+
+			output := outputFor(t, configs, testCase.tenant)
+			for _, expected := range testCase.onOutput {
+				assert.Contains(t, output, expected)
+			}
+			for _, notExpected := range testCase.notOnOutput {
+				assert.NotContains(t, output, notExpected)
 			}
 		})
 	}
