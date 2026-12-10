@@ -15,6 +15,7 @@
 package fluentbit_fluentd_mtls
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -30,7 +31,6 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/kube-logging/logging-operator/e2e/internal/harness"
@@ -109,8 +109,9 @@ func issue(t *testing.T, template *x509.Certificate, parent *keyPair) keyPair {
 
 func tlsSecret(name string, ca, leaf keyPair) *corev1.Secret {
 	return &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ns},
-		Type:       corev1.SecretTypeOpaque,
+		Name:      name,
+		Namespace: ns,
+		Type:      corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
 			"ca.crt":  ca.pem,
 			"tls.crt": leaf.pem,
@@ -120,7 +121,8 @@ func tlsSecret(name string, ca, leaf keyPair) *corev1.Secret {
 }
 
 // replaceTLS swaps the data of an existing TLS secret and deletes the pods mounting it: neither
-// Fluent Bit nor Fluentd re-reads certificate files while running.
+// Fluent Bit nor Fluentd re-reads certificate files while running. It returns once the deleted
+// pods are gone, so a following pod-running wait cannot be satisfied by the old pods.
 func replaceTLS(env *harness.Env, name string, ca, leaf keyPair, podLabels client.MatchingLabels) {
 	t := env.T
 	t.Helper()
@@ -129,7 +131,35 @@ func replaceTLS(env *harness.Env, name string, ca, leaf keyPair, podLabels clien
 	require.NoError(t, env.Client.Get(env.Ctx, client.ObjectKey{Namespace: ns, Name: name}, live))
 	live.Data = tlsSecret(name, ca, leaf).Data
 	require.NoError(t, env.Client.Update(env.Ctx, live))
+
+	var old corev1.PodList
+	require.NoError(t, env.Client.List(env.Ctx, &old, client.InNamespace(ns), podLabels))
 	require.NoError(t, env.Client.DeleteAllOf(env.Ctx, &corev1.Pod{}, client.InNamespace(ns), podLabels))
+	env.WaitFor(podsGone(old.Items, podLabels))
+}
+
+// podsGone matches by UID rather than name: the Fluentd StatefulSet recreates its pod under the
+// same name, so a by-name check could see the replacement and never observe the deletion.
+func podsGone(pods []corev1.Pod, podLabels client.MatchingLabels) wait.Condition {
+	uids := make(map[string]bool, len(pods))
+	for _, pod := range pods {
+		uids[string(pod.UID)] = true
+	}
+	return wait.Condition{
+		Name: fmt.Sprintf("deleted pods %v gone", podLabels),
+		Met: func(ctx context.Context, cl client.Reader) (bool, error) {
+			var current corev1.PodList
+			if err := cl.List(ctx, &current, client.InNamespace(ns), podLabels); err != nil {
+				return false, err
+			}
+			for _, pod := range current.Items {
+				if uids[string(pod.UID)] {
+					return false, nil
+				}
+			}
+			return true, nil
+		},
+	}
 }
 
 var (
