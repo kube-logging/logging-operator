@@ -1,5 +1,7 @@
 source 'https://index.rubygems.org'
 
+# Must match FLUENTD_VERSION in ../Dockerfile, or the image gets a second fluentd.
+gem 'fluentd', '1.20.1'
 gem 'bigdecimal', '3.3.1'
 gem 'ostruct', '0.6.3'
 gem 'oj', '3.17.8'
