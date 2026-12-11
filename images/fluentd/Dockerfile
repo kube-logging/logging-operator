@@ -8,6 +8,8 @@ ARG BUILD_DEPS=" \
       snappy-dev gnupg bash openssl-dev \
       "
 
+ENV FLUENTD_VERSION=1.20.1
+
 RUN addgroup -S -g 101 fluent && adduser -S -G fluent -u 100 fluent \
  # for log storage (maybe shared with host)
  && mkdir -p /fluentd/log \
@@ -23,7 +25,7 @@ RUN addgroup -S -g 101 fluent && adduser -S -G fluent -u 100 fluent \
  # Remove fortify headers to fix PATH_MAX compilation errors in native gems
  && rm -rf /usr/include/fortify \
  && echo 'gem: --no-document' >> /etc/gemrc \
- && gem install fluentd -v 1.19.3 \
+ && gem install fluentd -v ${FLUENTD_VERSION} \
  && gem install bigdecimal -v 3.3.1 \
  # Ruby 4.0 bundles bigdecimal 4.0.1, which conflicts with the ~> 3.1 that fluent-plugin-kafka requires
  && rm -rf /usr/local/lib/ruby/gems/4.0.0/gems/bigdecimal-4.0.1 \
@@ -32,6 +34,8 @@ RUN addgroup -S -g 101 fluent && adduser -S -G fluent -u 100 fluent \
  && gem install oj -v 3.17.3 \
  && fluent-gem install specific_install -v 0.3.8 \
  && fluent-gem install fluent-plugin-label-router -v 0.5.0 \
+ # fluent-plugin-label-router 0.5.0 requires fluentd < 1.18, so its install adds fluentd 1.17.1
+ && gem uninstall fluentd --force --all -v "!= ${FLUENTD_VERSION}" \
  && fluent-gem install snappy -v 0.0.15 \
  && find /usr/local/bundle/gems/ -newer /etc/gemrc -exec chown fluent:fluent {} \; \
  && apk --no-cache del $BUILD_DEPS \
@@ -45,6 +49,8 @@ ENV FLUENTD_CONF="fluent.conf"
 ENV LD_PRELOAD="/usr/lib/libjemalloc.so.2"
 ENV MALLOC_CONF="dirty_decay_ms:400,muzzy_decay_ms:0,narenas:2,background_thread:true,thp:never,abort_conf:true"
 RUN grep -q libjemalloc /proc/self/maps
+# The newest installed fluentd runs, so a second one from a plugin or a lock file changes the version without notice.
+RUN gem list --exact fluentd | tee /dev/stderr | grep -qFx "fluentd (${FLUENTD_VERSION})"
 EXPOSE 24224 5140
 
 USER fluent
@@ -68,6 +74,7 @@ RUN apk add --no-cache $BUILD_DEPS \
  && find /usr/local/bundle/gems/ -newer /etc/gemrc -exec chown fluent:fluent {} \; \
  && apk --no-cache del $BUILD_DEPS \
  && rm -rf /usr/local/bundle/cache/* && find /usr/local/bundle -name '*.o' -delete
+RUN gem list --exact fluentd | tee /dev/stderr | grep -qFx "fluentd (${FLUENTD_VERSION})"
 
 USER fluent
 
@@ -89,5 +96,6 @@ RUN apk add --no-cache libcurl $BUILD_DEPS \
  && find /usr/local/bundle/gems/ -newer /etc/gemrc -exec chown fluent:fluent {} \; \
  && apk --no-cache del $BUILD_DEPS \
  && rm -rf /usr/local/bundle/cache/* && find /usr/local/bundle -name '*.o' -delete
+RUN gem list --exact fluentd | tee /dev/stderr | grep -qFx "fluentd (${FLUENTD_VERSION})"
 
 USER fluent
