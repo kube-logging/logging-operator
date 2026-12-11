@@ -235,6 +235,77 @@ func TestValidateForwardTLS(t *testing.T) {
 	}
 }
 
+// fluent-bit splits a modify rule on spaces, and from 5.2 it refuses to start on a rule with more than two arguments.
+func TestModifyArgumentsStayOneToken(t *testing.T) {
+	set := func(key, value string) v1beta1.FilterModify {
+		return v1beta1.FilterModify{Rules: []v1beta1.FilterModifyRule{{Set: &v1beta1.FilterKeyValue{Key: key, Value: value}}}}
+	}
+	testCases := map[string]struct {
+		modify   v1beta1.FilterModify
+		expected string
+	}{
+		"an argument without a space is rendered as written": {
+			modify:   set("note", "hello"),
+			expected: `Set note hello`,
+		},
+		"a space at the start or the end alone is rendered as written": {
+			modify: v1beta1.FilterModify{Rules: []v1beta1.FilterModifyRule{
+				{Rename: &v1beta1.FilterKeyValue{Key: " level", Value: "lvl "}},
+			}},
+			expected: `Rename  level lvl `,
+		},
+		"a value with a space is quoted": {
+			modify:   set("note", "hello world"),
+			expected: `Set note "hello world"`,
+		},
+		"a key with a space is quoted": {
+			modify: v1beta1.FilterModify{Rules: []v1beta1.FilterModifyRule{
+				{Rename: &v1beta1.FilterKeyValue{Key: "old name", Value: "new"}},
+			}},
+			expected: `Rename "old name" new`,
+		},
+		"a quote or a backslash inside a quoted argument is escaped": {
+			modify:   set("note", `say "hi" \o/`),
+			expected: `Set note "say \"hi\" \\o/"`,
+		},
+		"an argument that the user quoted with double quotes is left as it is": {
+			modify:   set("note", `"hello world"`),
+			expected: `Set note "hello world"`,
+		},
+		"an argument that the user quoted with single quotes is left as it is": {
+			modify:   set("note", `'hello world'`),
+			expected: `Set note 'hello world'`,
+		},
+		"an argument that starts with a quote but is more than one token is quoted": {
+			modify:   set("note", `"hi" there`),
+			expected: `Set note "\"hi\" there"`,
+		},
+		"an argument with an opening quote and no closing quote is quoted": {
+			modify:   set("note", `'tis`),
+			expected: `Set note "'tis"`,
+		},
+		"an escaped quote at the end does not close the argument": {
+			modify:   set("note", `"a\"`),
+			expected: `Set note "\"a\\\""`,
+		},
+		"a condition value with a space is quoted": {
+			modify: v1beta1.FilterModify{Conditions: []v1beta1.FilterModifyCondition{
+				{KeyValueEquals: &v1beta1.FilterKeyValue{Key: "level", Value: "not found"}},
+			}},
+			expected: `Condition Key_value_equals level "not found"`,
+		},
+	}
+
+	for name, testCase := range testCases {
+		t.Run(name, func(t *testing.T) {
+			rendered, err := generateConfig(fluentBitConfig{FilterModify: []v1beta1.FilterModify{testCase.modify}})
+			require.NoError(t, err)
+
+			assert.Contains(t, rendered, "    "+testCase.expected+"\n")
+		})
+	}
+}
+
 // The CRD field is DB_Sync, which fluent-bit ignores. Renaming the field would drop the setting for
 // anyone already using it, so the rendered key is corrected instead.
 func TestInputTailRendersTheDBSyncKeyFluentBitUnderstands(t *testing.T) {
