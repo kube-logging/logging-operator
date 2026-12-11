@@ -118,12 +118,12 @@ var fluentBitConfigTemplate = `
     Match *
     {{- range $condition := $modify.Conditions }}
     {{- $operation :=  $condition.Operation }}
-    Condition {{ $operation.Op }} {{ $operation.Key }} {{ if $operation.Value }}{{ $operation.Value }}{{ end }}
+    Condition {{ $operation.Op }} {{ modifyArgument $operation.Key }} {{ if $operation.Value }}{{ modifyArgument $operation.Value }}{{ end }}
     {{- end }}
 
     {{- range $rule := $modify.Rules }}
     {{- $operation :=  $rule.Operation }}
-    {{ $operation.Op }} {{ $operation.Key }} {{ if $operation.Value }}{{ $operation.Value }}{{ end }}
+    {{ $operation.Op }} {{ modifyArgument $operation.Key }} {{ if $operation.Value }}{{ modifyArgument $operation.Value }}{{ end }}
     {{- end }}
 {{- end}}
 

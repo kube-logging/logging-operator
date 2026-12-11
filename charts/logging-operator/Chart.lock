@@ -4,6 +4,6 @@ dependencies:
   version: 0.0.0
 - name: telemetry-controller
   repository: oci://ghcr.io/kube-logging/helm-charts
-  version: 0.6.0
-digest: sha256:3b2a06e77a1066761f433e3b6ebf32e48e982043f5fc29c67bcff34409c45be1
-generated: "2026-09-17T15:03:34.455547+02:00"
+  version: 0.7.0
+digest: sha256:1323ab08207f7ce0a58c0a4701cdd9062b834be8c4aed2aba24d54c141319baa
+generated: "2026-12-11T12:08:34.250003+01:00"

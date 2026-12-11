@@ -271,7 +271,6 @@ func getKeyMetricsFor(subject loggingResourceName) []string {
 			"fluentbit_output_retried_records_total",
 		},
 		syslogNG: {
-			"syslogng_events_allocated_bytes",
 			"syslogng_scratch_buffers_count",
 			"syslogng_scratch_buffers_bytes",
 		},

@@ -75,23 +75,6 @@ func TestFluentdAggregator_detached_multiple_failure(t *testing.T) {
 		WithControlNamespace(ns).
 		Start()
 
-	env.Create(&v1beta1.Logging{
-		Name: "fluentd-aggregator-multiworker-test", Namespace: ns,
-		Spec: v1beta1.LoggingSpec{
-			EnableRecreateWorkloadOnImmutableFieldChange: true,
-			ControlNamespace: ns,
-			FluentbitSpec: &v1beta1.FluentbitSpec{
-				Network: &v1beta1.FluentbitNetwork{
-					Keepalive: new(false),
-				},
-				ConfigHotReload: &v1beta1.HotReload{
-					Image: image.ConfigReloader().Spec(),
-				},
-				BufferVolumeImage: image.NodeExporter().Spec(),
-			},
-		},
-	})
-
 	first, second := "not-to-be-used-fluentd-1", "not-to-be-used-fluentd-2"
 	env.Create(detachedFluentd(first), detachedFluentd(second))
 
@@ -124,6 +107,24 @@ func TestFluentdAggregator_detached_multiple_failure(t *testing.T) {
 	})
 
 	env.StartLogProducer(ns, producerLabels)
+
+	// The Logging comes last: the operator attaches a FluentdConfig that it sees alone.
+	env.Create(&v1beta1.Logging{
+		Name: "fluentd-aggregator-multiworker-test", Namespace: ns,
+		Spec: v1beta1.LoggingSpec{
+			EnableRecreateWorkloadOnImmutableFieldChange: true,
+			ControlNamespace: ns,
+			FluentbitSpec: &v1beta1.FluentbitSpec{
+				Network: &v1beta1.FluentbitNetwork{
+					Keepalive: new(false),
+				},
+				ConfigHotReload: &v1beta1.HotReload{
+					Image: image.ConfigReloader().Spec(),
+				},
+				BufferVolumeImage: image.NodeExporter().Spec(),
+			},
+		},
+	})
 
 	// Neither config attaches, so nothing aggregates and no tag arrives; the
 	// verdict is the status the operator writes back onto both.

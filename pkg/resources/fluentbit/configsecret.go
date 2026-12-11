@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"text/template"
 
 	"emperror.dev/errors"
@@ -568,9 +569,38 @@ func aggregatorEndpoint(l *v1beta1.Logging, svc string) string {
 	return fmt.Sprintf("%s.%s.svc%s", l.QualifiedName(svc), l.Spec.ControlNamespace, l.ClusterDomainAsSuffix())
 }
 
+// fluent-bit splits a modify rule on spaces and reads a token as quoted only when it starts with a quote.
+func modifyArgument(argument string) string {
+	startsWithQuote := strings.HasPrefix(argument, `"`) || strings.HasPrefix(argument, `'`)
+	oneTokenAsWritten := !startsWithQuote && !strings.Contains(strings.Trim(argument, " "), " ")
+	if oneTokenAsWritten || isQuotedToken(argument) {
+		return argument
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(argument) + `"`
+}
+
+// isQuotedToken follows quoted_string_len in fluent-bit's flb_utils.c.
+func isQuotedToken(argument string) bool {
+	if len(argument) < 2 || (argument[0] != '"' && argument[0] != '\'') {
+		return false
+	}
+	quote := argument[0]
+	for i := 1; i < len(argument); i++ {
+		switch argument[i] {
+		case '\\':
+			if i+1 < len(argument) && (argument[i+1] == quote || argument[i+1] == '\\') {
+				i++
+			}
+		case quote:
+			return i == len(argument)-1
+		}
+	}
+	return false
+}
+
 func generateConfig(input fluentBitConfig) (string, error) {
 	output := new(bytes.Buffer)
-	tmpl := template.New("fluentbit")
+	tmpl := template.New("fluentbit").Funcs(template.FuncMap{"modifyArgument": modifyArgument})
 	tmpl, err := tmpl.Parse(fluentBitConfigTemplate)
 	if err != nil {
 		return "", errors.WrapIf(err, "parsing fluentbit template")
