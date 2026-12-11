@@ -138,7 +138,9 @@ func StringList(stringList []string) Renderer {
 		seqs.Map(
 			seqs.FromSlice(stringList),
 			func(s string) string {
-				return fmt.Sprintf(`"%s"`, s)
+				// Escape like Literal does for single strings, so a quote or
+				// backslash in an item cannot end the string early.
+				return fmt.Sprintf("%q", s)
 			}))
 
 	var result string = strings.Join(quotedStringList[:], ", ")
