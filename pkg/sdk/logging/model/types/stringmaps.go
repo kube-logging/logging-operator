@@ -123,18 +123,31 @@ func (s *StructToStringMapper) processField(field reflect.StructField, value ref
 		isPointer = true
 		if value.IsNil() {
 			isNil = true
+			// Elem of a nil pointer is the invalid Value, which matches no
+			// case below and silently skipped defaults and required checks.
+			// Inspect the pointed-to type through its zero value instead.
+			value = reflect.Zero(value.Type().Elem())
+		} else {
+			value = value.Elem()
 		}
-		value = value.Elem()
 	}
 
 	switch value.Kind() { //nolint:exhaustive
 	case reflect.String, reflect.Int, reflect.Bool:
 		val := fmt.Sprintf("%v", value.Interface())
+		if isPointer && isNil {
+			// an unset pointer has no value of its own, only a possible default
+			val = ""
+		}
 		if (isPointer && isNil) || (!isPointer && val == "") {
 			// check if default has been set and use it
 			if ok, def := pluginTagOpts.ValueForPrefix("default:"); ok {
 				val = def
 			}
+		}
+		if isPointer && isNil && val == "" && !required {
+			// nothing set and no default: leave the field out, as before
+			return nil
 		}
 		// can't return an empty string when it's required
 		if val == "" && required {
