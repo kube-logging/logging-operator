@@ -3579,6 +3579,12 @@ spec:
                     type: string
                   sharedKey:
                     type: string
+                  verify:
+                    type: boolean
+                  verifyHostname:
+                    type: boolean
+                  vhost:
+                    type: string
                 required:
                 - enabled
                 type: object

@@ -284,6 +284,21 @@ FluentbitTLS defines the TLS configs
 ### sharedKey (string, optional) {#fluentbittls-sharedkey}
 
 
+### vhost (string, optional) {#fluentbittls-vhost}
+
+Hostname sent to the aggregator as TLS SNI and checked by `verifyHostname` (`tls.vhost`). 
+
+
+### verify (*bool, optional) {#fluentbittls-verify}
+
+Verify the aggregator's server certificate against `ca.crt` from the secret (`tls.verify`). The aggregator always requires a client certificate signed by the CA in its own secret, so turning this on makes both sides authenticate each other (mTLS). Defaults to false. 
+
+
+### verifyHostname (*bool, optional) {#fluentbittls-verifyhostname}
+
+Also check that the aggregator's server certificate is issued for the host Fluent Bit connects to (`tls.verify_hostname`). Requires `verify`. The name checked is `vhost` if set. Otherwise it is the aggregator service, e.g. `<logging>-fluentd.<controlNamespace>.svc.cluster.local`. With `enableUpstream` it is each aggregator pod instead, e.g. `<logging>-fluentd-0.<logging>-fluentd-headless.<controlNamespace>.svc.cluster.local`. The server certificate needs that name as a SAN. Defaults to false. 
+
+
 
 ## FluentbitTCPOutput
 

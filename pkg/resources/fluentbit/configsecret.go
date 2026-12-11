@@ -139,8 +139,20 @@ type forwardTargetConfig struct {
 }
 
 type fluentForwardOutputTLSConfig struct {
-	Enabled   bool
-	SharedKey string
+	Enabled        bool
+	SharedKey      string
+	Verify         bool
+	VerifyHostname bool
+	VHost          string
+}
+
+// validateForwardTLS rejects settings Fluent Bit would accept but silently ignore: it skips the
+// hostname check without a message when tls.verify is off.
+func validateForwardTLS(tls *v1beta1.FluentbitTLS) error {
+	if utils.DerefOrZero(tls.VerifyHostname) && !utils.DerefOrZero(tls.Verify) {
+		return errors.New("fluentbit tls.verifyHostname requires tls.verify: without it the server certificate is not checked at all")
+	}
+	return nil
 }
 
 type fluentForwardOutputUpstreamConfig struct {
@@ -518,10 +530,17 @@ func toFluentdFilterGrep(filterGrep *v1beta1.FilterGrep) (*FluentdFilterGrep, er
 }
 
 func (r *Reconciler) newForwardOutput() (*fluentForwardOutputConfig, error) {
+	tls := r.fluentbitSpec.TLS
+	if err := validateForwardTLS(tls); err != nil {
+		return nil, err
+	}
 	output := &fluentForwardOutputConfig{
 		TLS: fluentForwardOutputTLSConfig{
-			Enabled:   *r.fluentbitSpec.TLS.Enabled,
-			SharedKey: r.fluentbitSpec.TLS.SharedKey,
+			Enabled:        *tls.Enabled,
+			SharedKey:      tls.SharedKey,
+			Verify:         utils.DerefOrZero(tls.Verify),
+			VerifyHostname: utils.DerefOrZero(tls.VerifyHostname),
+			VHost:          tls.VHost,
 		},
 	}
 	if r.fluentbitSpec.ForwardOptions != nil {
