@@ -118,29 +118,17 @@ func (s *StructToStringMapper) processField(field reflect.StructField, value ref
 		}
 	}
 
-	var isPointer, isNil bool
-	if value.Kind() == reflect.Pointer {
-		isPointer = true
-		if value.IsNil() {
-			isNil = true
-		}
-		value = value.Elem()
-	}
+	value, isPointer, isNil := derefField(value)
 
 	switch value.Kind() { //nolint:exhaustive
 	case reflect.String, reflect.Int, reflect.Bool:
-		val := fmt.Sprintf("%v", value.Interface())
-		if (isPointer && isNil) || (!isPointer && val == "") {
-			// check if default has been set and use it
-			if ok, def := pluginTagOpts.ValueForPrefix("default:"); ok {
-				val = def
-			}
+		val, ok, err := scalarFieldValue(name, value, isPointer, isNil, required, pluginTagOpts)
+		if err != nil {
+			return err
 		}
-		// can't return an empty string when it's required
-		if val == "" && required {
-			return errors.Errorf("field %q is required", name)
+		if ok {
+			out[name] = val
 		}
-		out[name] = val
 	case reflect.Slice:
 		switch actual := value.Interface().(type) {
 		case []string, []int:
@@ -188,6 +176,44 @@ func (s *StructToStringMapper) processField(field reflect.StructField, value ref
 		}
 	}
 	return nil
+}
+
+// derefField dereferences a pointer field. Elem of a nil pointer is the
+// invalid Value, which would skip defaults and required checks, so a nil
+// pointer is inspected through the zero value of the pointed-to type.
+func derefField(value reflect.Value) (reflect.Value, bool, bool) {
+	if value.Kind() != reflect.Pointer {
+		return value, false, false
+	}
+	if value.IsNil() {
+		return reflect.Zero(value.Type().Elem()), true, true
+	}
+	return value.Elem(), true, false
+}
+
+// scalarFieldValue renders a string, int or bool field, applying its default
+// and required options. ok is false when the field should be left out.
+func scalarFieldValue(name string, value reflect.Value, isPointer, isNil, required bool, pluginTagOpts tagOptions) (string, bool, error) {
+	val := fmt.Sprintf("%v", value.Interface())
+	if isPointer && isNil {
+		// an unset pointer has no value of its own, only a possible default
+		val = ""
+	}
+	if (isPointer && isNil) || (!isPointer && val == "") {
+		// check if default has been set and use it
+		if ok, def := pluginTagOpts.ValueForPrefix("default:"); ok {
+			val = def
+		}
+	}
+	// can't return an empty string when it's required
+	if val == "" && required {
+		return "", false, errors.Errorf("field %q is required", name)
+	}
+	if isPointer && isNil && val == "" {
+		// nothing set and no default: leave the field out, as before
+		return "", false, nil
+	}
+	return val, true, nil
 }
 
 func strctVal(s any) reflect.Value {
