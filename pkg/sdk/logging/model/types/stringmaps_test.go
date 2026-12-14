@@ -58,6 +58,39 @@ func TestRequiredMeansItCannotEvenBeEmpty(t *testing.T) {
 	}
 }
 
+func TestNilPointerFields(t *testing.T) {
+	type Asd struct {
+		WithDefault     *bool   `json:"with_default" plugin:"default:true"`
+		IntDefault      *int    `json:"int_default" plugin:"default:5"`
+		NoDefault       *bool   `json:"no_default"`
+		SetFalse        *bool   `json:"set_false" plugin:"default:true"`
+		StringNoDefault *string `json:"string_no_default"`
+	}
+	f := false
+	out, err := types.NewStructToStringMapper(nil).StringsMap(Asd{SetFalse: &f})
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	expected := map[string]string{
+		"with_default": "true",
+		"int_default":  "5",
+		"set_false":    "false",
+	}
+	if !reflect.DeepEqual(out, expected) {
+		t.Fatalf("got %v, expected %v", out, expected)
+	}
+}
+
+func TestRequiredNilPointer(t *testing.T) {
+	type Asd struct {
+		Field1 *string `json:"field1" plugin:"required"`
+	}
+	_, err := types.NewStructToStringMapper(nil).StringsMap(Asd{})
+	if err == nil || err.Error() != "field \"field1\" is required" {
+		t.Fatalf("expected required error, got %v", err)
+	}
+}
+
 func TestJsonTagsWithDefaultsAndOmitempty(t *testing.T) {
 	type Asd struct {
 		Field1 string  `json:"field1"`
