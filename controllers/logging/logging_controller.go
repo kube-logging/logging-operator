@@ -270,6 +270,17 @@ func (r *LoggingReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 		loggingDataProvider = syslogng.NewDataProvider(r.Client, &logging, syslogNGExternal)
 	}
 
+	// Drop the config finalizer before the component reconcilers. It only guards
+	// against deleting the Logging while its FluentdConfig or SyslogNGConfig still
+	// exists, and a failing component reconciler must not keep a deleted Logging
+	// around after that config is gone (#2393).
+	if shouldReturn, err := r.fluentdConfigFinalizer(ctx, &logging, fluentdExternal); shouldReturn || err != nil {
+		return ctrl.Result{}, err
+	}
+	if shouldReturn, err := r.syslogNGConfigFinalizer(ctx, &logging, syslogNGExternal); shouldReturn || err != nil {
+		return ctrl.Result{}, err
+	}
+
 	switch len(loggingResources.Fluentbits) {
 	case 0:
 		// check for legacy definition
@@ -327,14 +338,6 @@ func (r *LoggingReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 			// short circuit if requested explicitly
 			return *result, err
 		}
-	}
-
-	if shouldReturn, err := r.fluentdConfigFinalizer(ctx, &logging, fluentdExternal); shouldReturn || err != nil {
-		return ctrl.Result{}, err
-	}
-
-	if shouldReturn, err := r.syslogNGConfigFinalizer(ctx, &logging, syslogNGExternal); shouldReturn || err != nil {
-		return ctrl.Result{}, err
 	}
 
 	return ctrl.Result{}, nil
