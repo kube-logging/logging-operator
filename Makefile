@@ -14,7 +14,7 @@ GOLANGCI_LINT_VERSION := 2.16.0
 GO_TEST_COVERAGE_VERSION := 2.23.1
 
 # renovate: datasource=github-releases depName=norwoodj/helm-docs versioning=semver
-HELM_DOCS_VERSION = 1.15.1
+HELM_DOCS_VERSION = 1.16.1
 
 # renovate: datasource=github-releases depName=kubernetes-sigs/kind versioning=semver
 KIND_VERSION ?= 0.33.0
