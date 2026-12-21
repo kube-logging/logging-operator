@@ -307,6 +307,21 @@ func TestTopLevelPathList(t *testing.T) {
 			l:    Init([]string{"/foo", "/var/log", "/bar/", "/var/log/nginx", "/var/bar", "/should/remain/intact", "/var/bar/baz"}),
 			want: Init([]string{"/foo", "/var/log", "/bar/", "/var/log", "/var/bar", "/should/remain/intact", "/var/bar"}),
 		},
+		{
+			name: "siblingPathsSharingPrefix",
+			l:    Init([]string{"/var/log", "/var/logs"}),
+			want: Init([]string{"/var/log", "/var/logs"}),
+		},
+		{
+			name: "siblingPathsSharingPrefixReverseOrder",
+			l:    Init([]string{"/var/logs", "/var/log", "/var/log/nginx"}),
+			want: Init([]string{"/var/logs", "/var/log", "/var/log"}),
+		},
+		{
+			name: "rootPath",
+			l:    Init([]string{"/", "/var/log"}),
+			want: Init([]string{"/", "/"}),
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -17,7 +17,6 @@ package podhandler
 import (
 	"fmt"
 	"path/filepath"
-	"strings"
 
 	corev1 "k8s.io/api/core/v1"
 
@@ -64,7 +63,7 @@ func (p *PodHandler) Containers(filePaths []string, volumePaths []string, contai
 	for _, filePath := range filePaths {
 		path := vpl.Apply(volumepath.ApplyFn(
 			func(strs []string, idx int) *string {
-				if strings.HasPrefix(filepath.Dir(filePath), strs[idx]) {
+				if volumepath.IsPathPrefix(filepath.Dir(filePath), strs[idx]) {
 					return &strs[idx]
 				}
 				return nil
