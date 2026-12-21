@@ -134,7 +134,7 @@ func (h *HostTailer) Containers(tailers []tailer.Tailer, volumePaths []string) [
 
 		path := vpl.Apply(volumepath.ApplyFn(
 			func(strs []string, idx int) *string {
-				if strings.HasPrefix(filepath.Dir(generalDescriptor.Path), strs[idx]) {
+				if volumepath.IsPathPrefix(filepath.Dir(generalDescriptor.Path), strs[idx]) {
 					return &strs[idx]
 				}
 				return nil

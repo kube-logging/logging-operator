@@ -308,11 +308,19 @@ func TestTopLevelPathList(t *testing.T) {
 			want: Init([]string{"/foo", "/var/log", "/bar/", "/var/log", "/var/bar", "/should/remain/intact", "/var/bar"}),
 		},
 		{
-			// Sibling directories that merely share a string prefix must not be
-			// collapsed: "/var/log" is not a parent of "/var/logs".
 			name: "siblingPathsSharingPrefix",
 			l:    Init([]string{"/var/log", "/var/logs"}),
 			want: Init([]string{"/var/log", "/var/logs"}),
+		},
+		{
+			name: "siblingPathsSharingPrefixReverseOrder",
+			l:    Init([]string{"/var/logs", "/var/log", "/var/log/nginx"}),
+			want: Init([]string{"/var/logs", "/var/log", "/var/log"}),
+		},
+		{
+			name: "rootPath",
+			l:    Init([]string{"/", "/var/log"}),
+			want: Init([]string{"/", "/"}),
 		},
 	}
 	for _, tt := range tests {

@@ -15,6 +15,7 @@
 package podhandler
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -373,6 +374,35 @@ func TestFindVolumeMount(t *testing.T) {
 			}
 			if found && got.Name != tt.wantName {
 				t.Errorf("findVolumeMount(%v, %q) name=%q, want %q", tt.mounts, tt.mountPath, got.Name, tt.wantName)
+			}
+		})
+	}
+}
+
+func TestSideCarsForContainerSiblingDirs(t *testing.T) {
+	tests := []struct {
+		name  string
+		files []string
+	}{
+		{name: "shorter dir first", files: []string{"/var/log/app.log", "/var/logs/app.log"}},
+		{name: "longer dir first", files: []string{"/var/logs/app.log", "/var/log/app.log"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newTestPodHandler()
+			sideCars, volumes, _ := p.sideCarsForContainer("main", tt.files)
+			if len(volumes) != 2 {
+				t.Fatalf("got %d volumes, want 2", len(volumes))
+			}
+			if len(sideCars) != len(tt.files) {
+				t.Fatalf("got %d sidecars, want %d", len(sideCars), len(tt.files))
+			}
+			for i, file := range tt.files {
+				dir := filepath.Dir(file)
+				mounts := sideCars[i].VolumeMounts
+				if len(mounts) != 1 || mounts[0].MountPath != dir || mounts[0].Name != p.ContainerizedVolumeName("main", dir) {
+					t.Errorf("sidecar tailing %s has mounts %v, want %s", file, mounts, dir)
+				}
 			}
 		})
 	}
