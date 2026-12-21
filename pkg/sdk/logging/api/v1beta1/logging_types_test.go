@@ -43,6 +43,30 @@ var _ = Describe("FluentBitSpec", func() {
 			})
 		})
 
+		When("the agent is scheduled on Windows nodes", func() {
+			It("should not default File_Cache_Advise", func() {
+				spec := &v1beta1.FluentbitSpec{
+					NodeSelector: map[string]string{corev1.LabelOSStable: "windows"},
+				}
+
+				err := v1beta1.FluentBitDefaults(spec)
+				Expect(err).To(BeNil())
+				Expect(spec.InputTail.FileCacheAdvise).To(BeEmpty())
+			})
+		})
+
+		When("the agent is not restricted to Windows nodes", func() {
+			It("should default File_Cache_Advise to On", func() {
+				spec := &v1beta1.FluentbitSpec{
+					NodeSelector: map[string]string{corev1.LabelOSStable: "linux"},
+				}
+
+				err := v1beta1.FluentBitDefaults(spec)
+				Expect(err).To(BeNil())
+				Expect(spec.InputTail.FileCacheAdvise).To(Equal("On"))
+			})
+		})
+
 		When("Kubelet_Host is defined", func() {
 			It("should use the given DNSPolicy and HostNetwork", func() {
 				spec := &v1beta1.FluentbitSpec{
