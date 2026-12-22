@@ -97,7 +97,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 			},
 			{
 				Alert: "SyslogNGRetry",
-				Expr:  intstr.FromString(fmt.Sprintf("max(syslogng_output_event_retries_total{%s}) > 0", nsJobLabel)),
+				Expr:  intstr.FromString(fmt.Sprintf("increase(syslogng_output_event_retries_total{%s}[10m]) > 0", nsJobLabel)),
 				For:   prometheus_operator.Duration("20m"),
 				Labels: map[string]string{
 					"rulegroup": ruleGroupName,
