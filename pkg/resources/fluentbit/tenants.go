@@ -123,7 +123,12 @@ func (r *Reconciler) configureOutputsForTenants(ctx context.Context, tenants []v
 				Port:  syslogng.ServicePort,
 			})
 		} else {
-			errs = errors.Append(errs, errors.Errorf("logging %s does not provide any aggregator configured", t.Name))
+			// A route target without an aggregator (or a terminating source that no
+			// longer has one) must not fail the whole agent. The other tenants keep
+			// their forward targets (#2393). Note this only logs: the target is
+			// still not recorded on the LoggingRoute status, so the only place an
+			// operator sees it is the operator log.
+			r.logger.Info("skipping tenant without an aggregator", "logging", t.Name)
 		}
 	}
 	return errs
