@@ -69,6 +69,20 @@
       "description": [
         "The e2e curl pod's image is a Go string literal, which no built-in manager reads."
       ]
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "cosign-release:\\s*\"(?<currentValue>v[^\"]+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "sigstore/cosign",
+      "description": [
+        "The cosign version is an input of cosign-installer, which the github-actions manager does not read."
+      ]
     }
   ],
   "enabled": true,
@@ -92,15 +106,6 @@
     "enabled": true
   },
   "packageRules": [
-    {
-      "matchDepNames": [
-        "sigstore/cosign-installer"
-      ],
-      "allowedVersions": "<4",
-      "description": [
-        "Installer v4 ships cosign 3, which signs with the new bundle format by default; consumers verifying with cosign 2 break. Lift deliberately, with a verification story."
-      ]
-    },
     {
       "matchDepNames": [
         "bigdecimal"
