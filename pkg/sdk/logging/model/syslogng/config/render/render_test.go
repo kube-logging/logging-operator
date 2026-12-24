@@ -40,3 +40,11 @@ func TestStringList(t *testing.T) {
 	assert.Equal(t, expectedStringList, actualStringList.String())
 
 }
+
+func TestStringListEscapesItems(t *testing.T) {
+	stringList := []string{"HSET", `${HOST}`, `$(format-json --pair msg="${MESSAGE}")`, `C:\logs`}
+	out := &strings.Builder{}
+	err := render.StringList(stringList)(render.RenderContext{Out: out})
+	assert.NoError(t, err)
+	assert.Equal(t, `"HSET", "${HOST}", "$(format-json --pair msg=\"${MESSAGE}\")", "C:\\logs"`, out.String())
+}
