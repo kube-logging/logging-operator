@@ -57,6 +57,11 @@ func TestFixQualifiedNameIfInvalid(t *testing.T) {
 			expected: "a-really-long-name-that-exceeds-the-max-l-", // Additionally some hash suffix will be added
 		},
 		{
+			name:     "Name too long with invalid characters should be sanitized and truncated",
+			input:    "a-really-long-name.that-exceeds-the-max-length-of-the-dns-label-standard-by-far",
+			expected: "a-really-long-name-that-exceeds-the-max-l-", // Additionally some hash suffix will be added
+		},
+		{
 			name:     "Name with consecutive invalid characters",
 			input:    "invalid$$$name",
 			expected: "invalid-name",

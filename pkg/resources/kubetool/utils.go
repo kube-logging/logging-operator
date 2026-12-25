@@ -19,6 +19,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -72,11 +73,9 @@ func FixQualifiedNameIfInvalid(name string) string {
 	// Check if the name is RFC 1123 compliant and within length limits
 	errs := validation.IsDNS1123Label(name)
 	// Remove max length error if present
-	for i := range len(errs) {
-		if errs[i] == validation.MaxLenError(validation.DNS1123LabelMaxLength) {
-			errs = append(errs[:i], errs[i+1:]...)
-		}
-	}
+	errs = slices.DeleteFunc(errs, func(err string) bool {
+		return err == validation.MaxLenError(validation.DNS1123LabelMaxLength)
+	})
 
 	// Sanitize the name if there are remaining validation errors
 	if len(errs) > 0 {
