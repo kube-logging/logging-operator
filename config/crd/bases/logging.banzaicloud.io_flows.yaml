@@ -784,6 +784,8 @@ spec:
                           type: string
                         match_tag:
                           type: string
+                        sticky_tags:
+                          type: boolean
                       type: object
                     throttle:
                       properties:
@@ -1659,6 +1661,8 @@ spec:
                           type: string
                         match_tag:
                           type: string
+                        sticky_tags:
+                          type: boolean
                       type: object
                     throttle:
                       properties:

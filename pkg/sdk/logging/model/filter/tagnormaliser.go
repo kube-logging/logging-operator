@@ -50,10 +50,15 @@ type _docTagNormaliser any //nolint:deadcode,unused
 // +status:"GA"
 type _metaTagNormaliser any //nolint:deadcode,unused
 
+// +kubebuilder:object:generate=true
 // +docName:"Tag Normaliser parameters"
 type TagNormaliser struct {
 	// Re-Tag log messages info at [github](https://github.com/kube-logging/fluent-plugin-tag-normaliser)
 	Format string `json:"format,omitempty" plugin:"default:${namespace_name}.${pod_name}.${container_name}"`
+	// Reuse the tag of the first records of a stream for all later records with the same input tag.
+	// If the first records lack Kubernetes metadata, the stream can keep a tag with `unknown` values until Fluentd restarts.
+	// Set it to false to calculate the tag for every record, which costs more CPU. (default: true)
+	StickyTags *bool `json:"sticky_tags,omitempty"`
 	// Tag used in match directive. (default: `kubernetes.**`)
 	MatchTag string `json:"match_tag,omitempty" plugin:"hidden"`
 }

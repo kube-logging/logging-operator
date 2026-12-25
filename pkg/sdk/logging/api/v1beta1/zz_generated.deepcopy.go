@@ -682,7 +682,7 @@ func (in *Filter) DeepCopyInto(out *Filter) {
 	if in.TagNormaliser != nil {
 		in, out := &in.TagNormaliser, &out.TagNormaliser
 		*out = new(filter.TagNormaliser)
-		**out = **in
+		(*in).DeepCopyInto(*out)
 	}
 	if in.Dedot != nil {
 		in, out := &in.Dedot, &out.Dedot
