@@ -40,3 +40,22 @@ format: cluster1.${namespace_name}.${pod_name}.${labels.app}
 	test := render.NewOutputPluginTest(t, parser)
 	test.DiffResult(expected)
 }
+
+func TestTagNormaliserStickyTags(t *testing.T) {
+	CONFIG := []byte(`
+format: cluster1.${namespace_name}.${pod_name}.${labels.app}
+sticky_tags: false
+`)
+	expected := `
+<match kubernetes.**>
+  @type tag_normaliser
+  @id test
+  format cluster1.${namespace_name}.${pod_name}.${labels.app}
+  sticky_tags false
+</match>
+`
+	parser := &filter.TagNormaliser{}
+	require.NoError(t, yaml.Unmarshal(CONFIG, parser))
+	test := render.NewOutputPluginTest(t, parser)
+	test.DiffResult(expected)
+}

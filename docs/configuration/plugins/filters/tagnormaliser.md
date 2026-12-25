@@ -38,6 +38,12 @@ Tag used in match directive.
 
 Default: `kubernetes.**`
 
+### sticky_tags (*bool, optional) {#tag normaliser parameters-sticky_tags}
+
+Reuse the tag of the first records of a stream for all later records with the same input tag. If the first records lack Kubernetes metadata, the stream can keep a tag with `unknown` values until Fluentd restarts. Set it to false to calculate the tag for every record, which costs more CPU.
+
+Default: true
+
 
 
 
