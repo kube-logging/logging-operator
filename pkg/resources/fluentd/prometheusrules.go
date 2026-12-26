@@ -50,6 +50,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `fluentd cannot be scraped`,
 					"description": `Prometheus could not scrape "{{ $labels.job }}" for more than 30 minutes.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdNodeDown"),
 				},
 			},
 			{
@@ -64,6 +65,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `fluentd node are failing`,
 					"description": `In the last 5 minutes, fluentd queues increased 30%. Current value is "{{ $value }}".`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdQueueLength"),
 				},
 			},
 			{
@@ -78,6 +80,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `fluentd nodes buffer queue length are critical`,
 					"description": `In the last 5 minutes, fluentd queues increased 50%. Current value is "{{ $value }}".`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdQueueLength"),
 				},
 			},
 			{
@@ -92,6 +95,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `fluentd records count are critical`,
 					"description": `In the last 5m, records counts increased 3 times, comparing to the latest 15 min.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdRecordsCountsHigh"),
 				},
 			},
 			{
@@ -106,6 +110,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `Fluentd retry count has been "{{ $value }}" for the last 10 minutes.`,
 					"description": `Fluentd retry count has been "{{ $value }}" for the last 10 minutes.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdRetry"),
 				},
 			},
 			{
@@ -120,6 +125,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `There have been Fluentd output error(s) for the last 10 minutes.`,
 					"description": `Fluentd output error count is "{{ $value }}" for the last 10 minutes.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdOutputError"),
 				},
 			},
 			{
@@ -134,6 +140,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `Fluentd buffer size is predicted to increase more than 50% in the next 10 minutes.`,
 					"description": `Fluentd buffer trending watcher.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdPredictedBufferGrowth"),
 				},
 			},
 		}

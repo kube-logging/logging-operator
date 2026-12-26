@@ -46,6 +46,7 @@ func (r *Reconciler) prometheusRules() (runtime.Object, reconciler.DesiredState,
 				Annotations: map[string]string{
 					"summary":     `Fluentbit too many errors.`,
 					"description": `Fluentbit ({{ $labels.instance }}) is erroring.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentbitTooManyErrors"),
 				},
 			},
 		}

@@ -14,7 +14,19 @@
 
 package prometheus_operator
 
-import monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+import (
+	"strings"
+
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+)
+
+// RunbookBaseURL is where the runbooks of the built-in PrometheusRule alerts are published.
+const RunbookBaseURL = "https://github.com/kube-logging/logging-operator/blob/master/docs/runbooks/"
+
+// RunbookURL returns the runbook link of a built-in alert, used as its runbook_url annotation.
+func RunbookURL(alert string) string {
+	return RunbookBaseURL + strings.ToLower(alert) + ".md"
+}
 
 func Duration(duration string) *monitoringv1.Duration {
 	d := monitoringv1.Duration(duration)
