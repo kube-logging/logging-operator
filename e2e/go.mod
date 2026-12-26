@@ -9,7 +9,7 @@ require (
 	github.com/go-logr/logr v1.4.4
 	github.com/kube-logging/logging-operator v0.0.0-20260525191431-270b64e8120f
 	github.com/kube-logging/logging-operator/pkg/sdk v0.13.0
-	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.95.2
+	github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring v0.96.0
 	github.com/stretchr/testify v1.12.1
 	helm.sh/helm/v4 v4.3.3
 	k8s.io/api v0.37.4
