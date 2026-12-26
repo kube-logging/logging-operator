@@ -50,6 +50,7 @@ func (r *Reconciler) bufferVolumePrometheusRules() (runtime.Object, reconciler.D
 				Annotations: map[string]string{
 					"summary":     `Fluentd buffer free capacity less than 10%.`,
 					"description": `Fluentd buffer size capacity is {{ $value }}%.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdBufferSize"),
 				},
 			},
 			{
@@ -64,6 +65,7 @@ func (r *Reconciler) bufferVolumePrometheusRules() (runtime.Object, reconciler.D
 				Annotations: map[string]string{
 					"summary":     `Fluentd buffer free capacity less than 5%.`,
 					"description": `Fluentd buffer size capacity is {{ $value }}%.`,
+					"runbook_url": prometheus_operator.RunbookURL("FluentdBufferSize"),
 				},
 			},
 		}
