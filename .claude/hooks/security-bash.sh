@@ -12,18 +12,21 @@ deny() {
   exit 0
 }
 
+# git, optionally followed by global options such as -C <path> or -c <name>=<value>
+GIT='(^|[|;&[:space:]])git(\s+-[^[:space:]]+(\s+[^-[:space:]][^[:space:]]*)?)*'
+
 # git reset --hard - irreversible local state destruction
-if printf '%s' "$COMMAND" | grep -qE '(^|[|;&[:space:]])git\s+reset\s+--hard'; then
+if printf '%s' "$COMMAND" | grep -qE "$GIT"'\s+reset\s([^|;&]*\s)?--hard'; then
   deny "Blocked: git reset --hard discards changes irreversibly. Use git stash or checkout specific files instead."
 fi
 
 # git checkout -- (overwrites working tree files)
-if printf '%s' "$COMMAND" | grep -qE '(^|[|;&[:space:]])git\s+checkout\s+--\s'; then
+if printf '%s' "$COMMAND" | grep -qE "$GIT"'\s+checkout\s+--\s'; then
   deny "Blocked: git checkout -- overwrites working tree files irreversibly. Stage or stash changes first."
 fi
 
 # git clean -f (deletes untracked files)
-if printf '%s' "$COMMAND" | grep -qE '(^|[|;&[:space:]])git\s+clean\s+(-[a-zA-Z]*f|.*-f)'; then
+if printf '%s' "$COMMAND" | grep -qE "$GIT"'\s+clean\s([^|;&]*\s)?(-[a-zA-Z]*f|--force)'; then
   deny "Blocked: git clean -f deletes untracked files permanently. Review with git status first."
 fi
 
@@ -35,6 +38,19 @@ fi
 # Shell -c with embedded rm -rf (obfuscation bypass)
 if printf '%s' "$COMMAND" | grep -qE '(bash|sh|zsh)\s+-c\s+.*rm\s+-[rRfF]'; then
   deny "Blocked: Shell -c invocation with embedded rm -rf detected."
+fi
+
+# Recursive force rm in any spelling (-rf, -r -f, --recursive --force, \rm, /bin/rm)
+RM='(^|[|;&/[:space:]\\])rm\s([^|;&]*\s)?'
+RECURSIVE='(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)'
+FORCE='(-[a-zA-Z]*f[a-zA-Z]*|--force)'
+if printf '%s' "$COMMAND" | grep -qE "$RM(-[a-zA-Z]*([rR][a-zA-Z]*f|f[a-zA-Z]*[rR])|$RECURSIVE\s([^|;&]*\s)?$FORCE|$FORCE\s([^|;&]*\s)?$RECURSIVE)"; then
+  deny "Blocked: recursive force rm deletes files permanently."
+fi
+
+# find -delete
+if printf '%s' "$COMMAND" | grep -qE '(^|[|;&/[:space:]\\])find\s(.*\s)?-delete\b'; then
+  deny "Blocked: find -delete deletes files permanently. Review the matches without -delete first."
 fi
 
 # Redirect write to .env or secrets/
