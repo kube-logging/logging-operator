@@ -344,7 +344,8 @@ func FluentBitDefaults(fluentbitSpec *FluentbitSpec) error { //nolint: gocyclo
 		if fluentbitSpec.InputTail.SkipLongLines == "" {
 			fluentbitSpec.InputTail.SkipLongLines = "On"
 		}
-		if fluentbitSpec.InputTail.FileCacheAdvise == "" {
+		if fluentbitSpec.InputTail.FileCacheAdvise == "" &&
+			fluentbitSpec.NodeSelector[corev1.LabelOSStable] != string(corev1.Windows) {
 			fluentbitSpec.InputTail.FileCacheAdvise = "On"
 		}
 		if fluentbitSpec.InputTail.DB == nil {

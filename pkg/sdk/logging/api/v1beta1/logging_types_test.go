@@ -62,5 +62,27 @@ var _ = Describe("FluentBitSpec", func() {
 				Expect(spec.HostNetwork).To(Equal(false))
 			})
 		})
+
+		When("FileCacheAdvise is not defined", func() {
+			It("should default FileCacheAdvise to On for non-Windows nodes", func() {
+				spec := &v1beta1.FluentbitSpec{}
+
+				err := v1beta1.FluentBitDefaults(spec)
+				Expect(err).To(BeNil())
+				Expect(spec.InputTail.FileCacheAdvise).To(Equal("On"))
+			})
+
+			It("should leave FileCacheAdvise empty for Windows nodes", func() {
+				spec := &v1beta1.FluentbitSpec{
+					NodeSelector: map[string]string{
+						corev1.LabelOSStable: string(corev1.Windows),
+					},
+				}
+
+				err := v1beta1.FluentBitDefaults(spec)
+				Expect(err).To(BeNil())
+				Expect(spec.InputTail.FileCacheAdvise).To(Equal(""))
+			})
+		})
 	})
 })
