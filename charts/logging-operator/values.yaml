@@ -329,6 +329,9 @@ logging:
     #   namespace: custom-namespace
     #   # -- Enable hostTailer
     #   enabled: true
+    #   # -- metrics of HostTailer, disabled when unset
+    #   metrics:
+    #     port: 2020
     #   # -- workloadMetaOverrides of HostTailer
     #   workloadMetaOverrides: {}
     #   # -- workloadOverrides of HostTailer

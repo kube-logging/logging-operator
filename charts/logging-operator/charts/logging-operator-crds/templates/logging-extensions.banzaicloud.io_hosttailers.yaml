@@ -389,6 +389,16 @@ spec:
                   - name
                   type: object
                 type: array
+              metrics:
+                properties:
+                  port:
+                    format: int32
+                    maximum: 65535
+                    minimum: 1
+                    type: integer
+                required:
+                - port
+                type: object
               systemdTailers:
                 items:
                   properties:
