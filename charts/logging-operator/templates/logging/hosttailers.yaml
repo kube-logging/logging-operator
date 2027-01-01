@@ -19,6 +19,10 @@ spec:
     {{- toYaml . | nindent 4 }}
   {{- end }}
   enableRecreateWorkloadOnImmutableFieldChange: {{ $.Values.logging.enableRecreateWorkloadOnImmutableFieldChange }}
+  {{- with .metrics }}
+  metrics:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- with .workloadMetaOverrides }}
   workloadMetaOverrides:
     {{- toYaml . | nindent 4 }}

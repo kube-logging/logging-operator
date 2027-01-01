@@ -23,6 +23,11 @@ EnableServiceLinks indicates whether information about services should be inject
 List of [file tailers](#filetailer). 
 
 
+### metrics (*HostTailerMetrics, optional) {#hosttailerspec-metrics}
+
+Expose the Prometheus metrics of the tailers. Disabled when unset. 
+
+
 ### systemdTailers ([]SystemdTailer, optional) {#hosttailerspec-systemdtailers}
 
 List of [systemd tailers](#systemdtailer). 
@@ -36,6 +41,16 @@ Override podSpec fields for the given daemonset
 ### workloadMetaOverrides (*types.MetaBase, optional) {#hosttailerspec-workloadmetaoverrides}
 
 Override metadata of the created resources 
+
+
+
+## HostTailerMetrics
+
+HostTailerMetrics configuration options
+
+### port (int32, required) {#hosttailermetrics-port}
+
+Port of the first tailer. Tailers share the network of the pod, so each one listens on the port after the previous one, file tailers first, then systemd tailers. Disabled tailers keep their port reserved. Metrics are served on the /api/v1/metrics/prometheus path, on IPv4 only. 
 
 
 

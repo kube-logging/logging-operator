@@ -15,7 +15,9 @@
 package hosttailer
 
 import (
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"emperror.dev/errors"
@@ -126,7 +128,7 @@ func (h *HostTailer) Containers(tailers []tailer.Tailer, volumePaths []string) [
 
 	vpl := volumepath.Init(volumePaths)
 
-	for _, t := range tailers {
+	for i, t := range tailers {
 		generalDescriptor := t.GeneralDescriptor()
 		if generalDescriptor.Disabled {
 			continue
@@ -150,7 +152,19 @@ func (h *HostTailer) Containers(tailers []tailer.Tailer, volumePaths []string) [
 			WithName(volumepath.ConvertFilePath(*path)).
 			VolumeMount
 		command := t.Command(h.Name(generalDescriptor.Name))
-		containers = append(containers, h.Container(generalDescriptor.Name, volumeMount, command, generalDescriptor.ContainerBase, generalDescriptor.Image))
+		var ports []corev1.ContainerPort
+		if h.customResource.Spec.Metrics != nil {
+			port := h.customResource.Spec.Metrics.Port + int32(i)
+			command = append(command, "-H", "-P", strconv.Itoa(int(port)))
+			ports = []corev1.ContainerPort{{
+				Name:          fmt.Sprintf("metrics-%d", port),
+				ContainerPort: port,
+				Protocol:      corev1.ProtocolTCP,
+			}}
+		}
+		container := h.Container(generalDescriptor.Name, volumeMount, command, generalDescriptor.ContainerBase, generalDescriptor.Image)
+		container.Ports = ports
+		containers = append(containers, container)
 	}
 	return containers
 }

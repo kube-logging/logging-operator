@@ -50,6 +50,18 @@ type HostTailerSpec struct {
 	// EnableServiceLinks indicates whether information about services should be injected into the pod's
 	// environment variables, matching the syntax of Docker links. Defaults to true.
 	EnableServiceLinks *bool `json:"enableServiceLinks,omitempty"`
+	// Expose the Prometheus metrics of the tailers. Disabled when unset.
+	Metrics *HostTailerMetrics `json:"metrics,omitempty"`
+}
+
+// HostTailerMetrics configuration options
+type HostTailerMetrics struct {
+	// Port of the first tailer. Tailers share the network of the pod, so each one listens on the port after the previous one,
+	// file tailers first, then systemd tailers. Disabled tailers keep their port reserved.
+	// Metrics are served on the /api/v1/metrics/prometheus path, on IPv4 only.
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:validation:Maximum=65535
+	Port int32 `json:"port"`
 }
 
 // HostTailerStatus defines the observed state of [HostTailer](#hosttailer).
